@@ -108,6 +108,9 @@ class Idea(ApiModel):
     github_issue_state: str | None = None
     github_issue_updated_at: Timestamp | None = None
     github_synced_at: Timestamp | None = None
+    # Who opened the linked issue, and their `author_association` on GitHub.
+    github_issue_author: str | None = None
+    github_issue_author_association: str | None = None
     repository_local_path: str | None = None
     repository_remote_url: str | None = None
     assignee: str | None = None

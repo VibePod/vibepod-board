@@ -14,7 +14,7 @@ from vibepod_board.access import (
     default_project_id_for_create,
 )
 from vibepod_board.enums import BoardColumn, IdeaStatus, TaskEventKind
-from vibepod_board.errors import BoardError, Conflict
+from vibepod_board.errors import BoardError, Conflict, Forbidden
 from vibepod_board.graph import build_work_order, format_task_key
 from vibepod_board.schemas import DeletedIdea, Idea, TaskWorkOrder, now
 from vibepod_board.services.board import (
@@ -385,6 +385,15 @@ def set_board_availability(
     timestamp = now()
 
     if available:
+        if access.kind == "token" and not issue_author_trusted(idea):
+            # An agent could import an outsider's issue and put it in front of a worker.
+            raise Forbidden(
+                f"This task comes from GitHub issue #{idea.github_issue_number} by "
+                f"{idea.github_issue_author or 'an unknown author'} "
+                f"({(idea.github_issue_author_association or 'unknown').lower()}), who is not "
+                "an owner, member or collaborator of the repository. A person has to mark it "
+                "Ready in the board.",
+            )
         idea.status = IdeaStatus.READY
         idea.updated_at = timestamp
         session.flush()
@@ -402,6 +411,18 @@ def set_board_availability(
     session.flush()
     add_activity(session, "idea.not_ready", f"Removed idea from board: {idea.title}", timestamp)
     return decorate_idea(session, idea)
+
+
+# The `author_association` values of people who can push to the repository.
+TRUSTED_ISSUE_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+
+
+def issue_author_trusted(idea: IdeaRow) -> bool:
+    """Whether the task's text may go to an agent without a person reading it first: it
+    has no GitHub issue, its author's standing is not known (imported before it was
+    recorded), or the author is an owner, member or collaborator."""
+    association = idea.github_issue_author_association
+    return not idea.github_issue_url or association is None or association in TRUSTED_ISSUE_AUTHORS
 
 
 def mark_ready(

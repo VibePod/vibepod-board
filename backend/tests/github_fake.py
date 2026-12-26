@@ -33,6 +33,8 @@ class FakeGitHub:
         body: str = "",
         labels: tuple[str, ...] = (),
         state: str = "open",
+        author: str = "maintainer",
+        association: str = "OWNER",
     ) -> dict[str, Any]:
         issue = {
             "number": number,
@@ -42,6 +44,8 @@ class FakeGitHub:
             "labels": [{"name": label} for label in labels],
             "state": state,
             "updated_at": self.tick(),
+            "user": {"login": author},
+            "author_association": association,
         }
         self.issues[(repository, number)] = issue
         return issue

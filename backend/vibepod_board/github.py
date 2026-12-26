@@ -79,6 +79,10 @@ class RemoteIssue:
     labels: list[str]
     state: str
     updated_at: datetime
+    # Who opened the issue, and their standing in the repository as GitHub reports it
+    # (`author_association`: OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE and others).
+    author: str | None = None
+    author_association: str | None = None
 
 
 def normalize_repository(repository: str) -> str:
@@ -125,6 +129,8 @@ def issue_body(summary: str, details: str, acceptance_criteria: list[str]) -> st
 
 
 def _remote_issue(repository: str, data: dict[str, Any]) -> RemoteIssue:
+    user = data.get("user")
+    association = data.get("author_association")
     return RemoteIssue(
         ref=IssueRef(normalize_repository(repository), int(data["number"])),
         url=data["html_url"],
@@ -133,6 +139,8 @@ def _remote_issue(repository: str, data: dict[str, Any]) -> RemoteIssue:
         labels=[label["name"] if isinstance(label, dict) else label for label in data["labels"]],
         state=data["state"],
         updated_at=datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00")),
+        author=user.get("login") if isinstance(user, dict) else None,
+        author_association=str(association).upper() if association else None,
     )
 
 

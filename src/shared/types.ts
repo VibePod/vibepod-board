@@ -60,6 +60,10 @@ export type Idea = {
   githubIssueState?: "open" | "closed";
   /** The issue's `updated_at` as of the last sync. */
   githubIssueUpdatedAt?: string;
+  /** Who opened the linked issue. */
+  githubIssueAuthor?: string;
+  /** Their `author_association` on GitHub, such as OWNER or NONE; UNVERIFIED until a Pull. */
+  githubIssueAuthorAssociation?: string;
   githubSyncedAt?: string;
   repositoryLocalPath?: string;
   repositoryRemoteUrl?: string;

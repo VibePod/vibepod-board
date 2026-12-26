@@ -80,6 +80,8 @@ class BundleIdea(BundleModel):
     github_issue_state: Literal["open", "closed"] | None = None
     github_issue_updated_at: BundleTimestamp | None = None
     github_synced_at: BundleTimestamp | None = None
+    github_issue_author: StrictStr | None = None
+    github_issue_author_association: StrictStr | None = None
     repository_local_path: StrictStr | None = None
     repository_remote_url: StrictStr | None = None
     assignee: StrictStr | None = None
@@ -168,6 +170,8 @@ GITHUB_SYNC_FIELDS = (
     "github_issue_state",
     "github_issue_updated_at",
     "github_synced_at",
+    "github_issue_author",
+    "github_issue_author_association",
 )
 
 

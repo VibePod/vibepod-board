@@ -145,7 +145,11 @@ import {
   GitHubRepositoryBadge,
   GitHubSyncPanel,
 } from "./GitHubIssue.js";
-import { type GitHubStatus, issueLinkForIdea } from "./githubIssue.js";
+import {
+  type GitHubStatus,
+  issueLinkForIdea,
+  outsideIssueAuthor,
+} from "./githubIssue.js";
 import {
   navigationForProjectSelection,
   projectSelectorOptions,
@@ -5186,7 +5190,18 @@ const labelBadges = (labels: string[], size: "xs" | "sm" = "sm"): ReactNode =>
 
 const githubIssueBadge = (idea: Idea, size: "xs" | "sm" = "sm"): ReactNode => {
   const link = issueLinkForIdea(idea);
-  return link ? <GitHubIssueBadge link={link} size={size} /> : null;
+  if (!link) return null;
+  const outside = outsideIssueAuthor(idea);
+  return (
+    <>
+      <GitHubIssueBadge link={link} size={size} />
+      {outside && (
+        <Badge variant="light" color="orange" size={size} title={outside}>
+          Outside author
+        </Badge>
+      )}
+    </>
+  );
 };
 
 const pullRequestBadge = (

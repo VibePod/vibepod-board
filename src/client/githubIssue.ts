@@ -31,6 +31,34 @@ export const issueLinkForIdea = (
       }
     : null;
 
+const TRUSTED_ISSUE_AUTHORS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
+/**
+ * Why a task's issue text may not come from the team: its author isn't an owner, member
+ * or collaborator, or the board hasn't read the author from GitHub yet. Null otherwise.
+ * Agents can't mark such a task Ready; a person has to.
+ */
+export const outsideIssueAuthor = (
+  idea: Pick<
+    Idea,
+    "githubIssueUrl" | "githubIssueAuthor" | "githubIssueAuthorAssociation"
+  >,
+): string | null => {
+  const association = idea.githubIssueAuthorAssociation;
+  if (
+    !idea.githubIssueUrl ||
+    !association ||
+    TRUSTED_ISSUE_AUTHORS.has(association)
+  ) {
+    return null;
+  }
+  if (association === "UNVERIFIED") {
+    return "Issue author not checked yet: Pull reads it from GitHub";
+  }
+  const who = idea.githubIssueAuthor ?? "Someone";
+  return `Issue by ${who} (${association.toLowerCase().replaceAll("_", " ")}), not a maintainer`;
+};
+
 /** A pushed task that changed on GitHub since must be pulled before the next push. */
 export const isStaleSyncError = (message: string) =>
   message.includes("pull first");
