@@ -4,6 +4,7 @@ import {
   formatSyncedAgo,
   isStaleSyncError,
   issueLinkForIdea,
+  outsideIssueAuthor,
 } from "../src/client/githubIssue.js";
 
 describe("GitHub issue helpers", () => {
@@ -39,5 +40,42 @@ describe("GitHub issue helpers", () => {
       ),
     ).toBe(true);
     expect(isStaleSyncError("GitHub rejected the token")).toBe(false);
+  });
+});
+
+describe("outsideIssueAuthor", () => {
+  const url = "https://github.com/vibepod/board/issues/6";
+
+  it("flags an issue whose author is not a maintainer", () => {
+    expect(
+      outsideIssueAuthor({
+        githubIssueUrl: url,
+        githubIssueAuthor: "stranger",
+        githubIssueAuthorAssociation: "FIRST_TIME_CONTRIBUTOR",
+      }),
+    ).toBe("Issue by stranger (first time contributor), not a maintainer");
+  });
+
+  it("flags an issue whose author the board has not read yet", () => {
+    expect(
+      outsideIssueAuthor({
+        githubIssueUrl: url,
+        githubIssueAuthorAssociation: "UNVERIFIED",
+      }),
+    ).toContain("not checked yet");
+  });
+
+  it("leaves maintainers, unknown authors and tasks without an issue alone", () => {
+    expect(
+      outsideIssueAuthor({
+        githubIssueUrl: url,
+        githubIssueAuthor: "dev",
+        githubIssueAuthorAssociation: "MEMBER",
+      }),
+    ).toBeNull();
+    expect(outsideIssueAuthor({ githubIssueUrl: url })).toBeNull();
+    expect(
+      outsideIssueAuthor({ githubIssueAuthorAssociation: "NONE" }),
+    ).toBeNull();
   });
 });

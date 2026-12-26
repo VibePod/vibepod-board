@@ -475,3 +475,68 @@ def test_pr_ready_sync_keeps_the_issue_open_and_branch(
     card = board.get_card(session, ADMIN, created.id)
     assert (card.column, card.branch_name) == (BoardColumn.PR_READY, "vp-115")
     assert ideas.get_idea(session, ADMIN, created.id).github_issue_state == "open"
+
+
+# --- who wrote the issue ------------------------------------------------------------
+
+
+def linked(session: Session, project, number: int):
+    created = task(session, project, title="Local")
+    ideas.update_idea(
+        session, ADMIN, created.id, github_issue_url=f"https://github.com/{REPO}/issues/{number}"
+    )
+    return created
+
+
+def test_pull_records_who_wrote_the_issue(
+    session: Session, project, fake: FakeGitHub, github: GitHubClient
+) -> None:
+    fake.add_issue(REPO, 5, "From a member", author="dev", association="member")
+    created = linked(session, project, 5)
+
+    pulled = github_sync.pull(session, ADMIN, created.id, github)
+
+    assert (pulled.github_issue_author, pulled.github_issue_author_association) == (
+        "dev",
+        "MEMBER",
+    )
+    shown = pulled.model_dump(by_alias=True)
+    assert shown["githubIssueAuthor"] == "dev"
+    assert shown["githubIssueAuthorAssociation"] == "MEMBER"
+
+
+def test_a_token_cannot_mark_an_outsiders_issue_ready(
+    session: Session, project, fake: FakeGitHub, github: GitHubClient
+) -> None:
+    fake.add_issue(REPO, 6, "From anyone", body="Do this", author="stranger", association="NONE")
+    created = linked(session, project, 6)
+    github_sync.pull(session, ADMIN, created.id, github)
+    agent = token_access("token-1", [project.id])
+
+    with pytest.raises(Forbidden, match=r"GitHub issue #6 by stranger \(none\), who is not"):
+        ideas.mark_ready(session, agent, created.id)
+    # A person still can.
+    assert ideas.mark_ready(session, ADMIN, created.id).status == "ready"
+
+
+def test_an_issue_the_caller_supplied_waits_for_a_pull(
+    session: Session, project, fake: FakeGitHub, github: GitHubClient
+) -> None:
+    agent = token_access("token-1", [project.id])
+    imported = upsert(session, agent, project_id=project.id).item
+    assert imported.github_issue_author_association == "UNVERIFIED"
+
+    with pytest.raises(Forbidden, match="A person has to mark it Ready"):
+        ideas.mark_ready(session, agent, imported.id)
+
+    # Once a Pull read the issue from GitHub, a maintainer's issue may go to an agent.
+    fake.add_issue(REPO, 12, "Imported", body="Issue body", author="dev", association="OWNER")
+    github_sync.pull(session, ADMIN, imported.id, github)
+    assert ideas.mark_ready(session, agent, imported.id).status == "ready"
+
+
+def test_tasks_without_a_recorded_author_keep_working(session: Session, project) -> None:
+    created = linked(session, project, 9)
+    agent = token_access("token-1", [project.id])
+
+    assert ideas.mark_ready(session, agent, created.id).status == "ready"

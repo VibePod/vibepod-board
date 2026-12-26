@@ -136,6 +136,10 @@ def pull(session: Session, access: AccessContext, idea_id: str, client: GitHubCl
     return _finish(session, idea, timestamp, f"Pulled GitHub issue {issue.ref}: {idea.title}")
 
 
+# The author association of an issue the board did not read from GitHub itself.
+UNVERIFIED_AUTHOR = "UNVERIFIED"
+
+
 @transactional
 def upsert_issue(
     session: Session,
@@ -205,6 +209,9 @@ def upsert_issue(
         updated_at=timestamp,
     )
     apply_remote(idea, issue, timestamp)
+    # The caller supplied the issue, so who wrote it is not known until a Pull reads it
+    # from GitHub; until then a token may not mark the task Ready.
+    idea.github_issue_author_association = UNVERIFIED_AUTHOR
     if idea.details:
         idea.status = IdeaStatus.REFINING
     session.add(idea)

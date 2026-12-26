@@ -53,6 +53,8 @@ const ideaSchema = z
     githubIssueState: z.enum(["open", "closed"]).optional(),
     githubIssueUpdatedAt: timestampSchema.optional(),
     githubSyncedAt: timestampSchema.optional(),
+    githubIssueAuthor: optionalTextSchema,
+    githubIssueAuthorAssociation: optionalTextSchema,
     repositoryLocalPath: optionalTextSchema,
     repositoryRemoteUrl: optionalTextSchema,
     assignee: optionalTextSchema,
@@ -178,6 +180,8 @@ const githubSyncFields = [
   "githubIssueState",
   "githubIssueUpdatedAt",
   "githubSyncedAt",
+  "githubIssueAuthor",
+  "githubIssueAuthorAssociation",
 ] as const;
 
 const validateRelationships = (bundle: ProjectBundle, ctx: z.RefinementCtx) => {

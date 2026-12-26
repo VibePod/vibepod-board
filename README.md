@@ -44,6 +44,7 @@ Tasks can be linked to a GitHub issue. The link, the issue state (open/closed) a
 - **Push / Pull buttons** in the task view (also `POST /api/ideas/:id/github/push|pull`, MCP `push_github_issue`/`pull_github_issue`):
   - Push creates the issue for an unlinked task, otherwise updates its title, body and labels. It refuses (`409`) when the issue changed on GitHub since the last sync — pull first. It never opens or closes the issue.
   - Pull refreshes title, labels and state. The issue body only fills empty task details, so local refinement is kept. Task status and board column never change.
+  - Pull also records who opened the issue and their `author_association` on GitHub (`githubIssueAuthor`, `githubIssueAuthorAssociation`). A task from someone who isn't an owner, member or collaborator shows an **Outside author** badge, and an API or MCP token can't mark it Ready: a person has to, in the board. An issue imported through `upsert_github_issue` counts as `UNVERIFIED` until a Pull reads its author from GitHub. Tasks imported before the author was recorded aren't checked until their next Pull.
 - **Agent import:** the `upsert_github_issue` MCP tool creates a task for an issue the agent fetched, or refreshes the task already linked to that repository and number. One issue links to at most one task per project.
 
 Push and Pull need a token on the server:

@@ -65,6 +65,9 @@ def apply_remote(
     idea.github_issue_state = issue.state
     idea.github_issue_updated_at = issue.updated_at
     idea.github_synced_at = synced_at
+    if issue.author is not None or issue.author_association is not None:
+        idea.github_issue_author = issue.author
+        idea.github_issue_author_association = issue.author_association
     if content:
         idea.title = issue.title.strip() or idea.title
         idea.labels = list(dict.fromkeys(label.strip() for label in issue.labels if label.strip()))

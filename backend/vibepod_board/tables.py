@@ -129,6 +129,9 @@ class IdeaRow(SQLModel, table=True):
     github_issue_state: str | None = _text()
     github_issue_updated_at: datetime | None = _timestamp(nullable=True)
     github_synced_at: datetime | None = _timestamp(nullable=True)
+    # Who opened the linked issue, and their `author_association` on GitHub.
+    github_issue_author: str | None = _text()
+    github_issue_author_association: str | None = _text()
     repository_local_path: str | None = _text()
     repository_remote_url: str | None = _text()
     # Free text naming whoever holds the task; the task owns it and its card mirrors it.

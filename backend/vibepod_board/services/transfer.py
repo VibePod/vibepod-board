@@ -141,6 +141,8 @@ def _insert_children(session: Session, bundle: ProjectBundle, destination: str) 
                 github_issue_state=idea.github_issue_state,
                 github_issue_updated_at=idea.github_issue_updated_at,
                 github_synced_at=idea.github_synced_at,
+                github_issue_author=idea.github_issue_author,
+                github_issue_author_association=idea.github_issue_author_association,
                 repository_local_path=idea.repository_local_path,
                 repository_remote_url=idea.repository_remote_url,
                 assignee=idea.assignee,
