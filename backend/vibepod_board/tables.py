@@ -86,6 +86,11 @@ class ProjectRow(SQLModel, table=True):
     max_review_rounds: int = Field(
         default=3, sa_column=Column(Integer, nullable=False, server_default=text("3"))
     )
+    # Count an approval only from a reviewer whose agent differs from the one that
+    # implemented the task. On for new projects; projects from before it stay off.
+    distinct_review_agents: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default=text("false"))
+    )
     # Set while the project is archived: it leaves the active views and refuses writes.
     archived_at: datetime | None = _timestamp(nullable=True)
     created_at: datetime = _timestamp()
@@ -286,6 +291,8 @@ class TaskReviewRow(SQLModel, table=True):
     idea_id: str = _foreign_key("ideas.id", "CASCADE")
     project_id: str = _foreign_key("projects.id", "CASCADE")
     reviewer: str = Field(sa_column=Column(Text, nullable=False))
+    # The reviewing worker's agent, such as claude, as its registration named it.
+    agent: str | None = _text()
     actor_identity: str | None = _text()
     worker_id: str | None = _foreign_key("workers.id", "SET NULL", nullable=True)
     head_sha: str | None = _text()

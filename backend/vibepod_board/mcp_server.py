@@ -1428,8 +1428,10 @@ def create_mcp_server(
     @mcp.tool(
         title="Update Project Settings",
         description="Change the review settings of a project: requiredApprovals, the approvals "
-        "a task needs for its head commit to move to PR ready, and maxReviewRounds, the "
-        "rework verdicts in a row after which it is blocked for a human.",
+        "a task needs for its head commit to move to PR ready, maxReviewRounds, the "
+        "rework verdicts in a row after which it is blocked for a human, and "
+        "distinctReviewAgents, whether an approval counts only from a reviewer whose agent "
+        "differs from the one that implemented the task.",
     )
     def update_project_settings(
         projectId: Annotated[  # noqa: N803
@@ -1441,11 +1443,12 @@ def create_mcp_server(
         maxReviewRounds: Annotated[  # noqa: N803
             int | None, Field(ge=MIN_REVIEW_ROUNDS, le=MAX_REVIEW_ROUNDS)
         ] = None,
+        distinctReviewAgents: bool | None = None,  # noqa: N803
     ) -> dict[str, Any]:
         return run(
             lambda s, a: {
                 "item": projects.update_project_settings(
-                    s, a, projectId, requiredApprovals, maxReviewRounds
+                    s, a, projectId, requiredApprovals, maxReviewRounds, distinctReviewAgents
                 )
             }
         )

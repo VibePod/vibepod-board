@@ -64,6 +64,8 @@ class Project(ApiModel):
     # a row after which it is blocked for a human.
     required_approvals: int = 1
     max_review_rounds: int = 3
+    # Count an approval only from a reviewer whose agent differs from the implementer's.
+    distinct_review_agents: bool = False
     # Set while the project is archived: hidden from the active views, read-only.
     archived_at: Timestamp | None = None
     created_at: Timestamp
@@ -126,6 +128,8 @@ class TaskReview(ApiModel):
     task_key: str | None = None
     project_id: str
     reviewer: str
+    # The reviewing worker's agent, such as claude.
+    agent: str | None = None
     worker_id: str | None = None
     # The commit under review; a verdict must name it.
     head_sha: str | None = None

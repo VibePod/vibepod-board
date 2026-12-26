@@ -101,6 +101,7 @@ export const TaskReviews = ({
               <Group gap="xs">
                 <Text size="sm" fw={600}>
                   {review.reviewer}
+                  {review.agent ? ` (${review.agent})` : ""}
                 </Text>
                 {review.headSha && <Code>{review.headSha.slice(0, 8)}</Code>}
                 <Badge

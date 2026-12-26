@@ -56,8 +56,10 @@ from vibepod_board.services.open_reviews import (
     approvers,
     end_open_reviews,
     end_review,
+    excluded_agent,
     move_to_pr_ready,
     open_reviews,
+    same_agent_key,
     short_sha,
 )
 from vibepod_board.services.references import require_card_ref, require_idea_ref, task_keys
@@ -84,6 +86,17 @@ def _settled_by(session: Session, card: BoardCardRow, reviewer: str) -> bool:
         ).first()
         is not None
     )
+
+
+def _worker_agent(session: Session, project: ProjectRow, name: str) -> str | None:
+    """The agent the project's running worker of this name registered with."""
+    return session.exec(
+        select(WorkerRow.agent).where(
+            WorkerRow.project_id == project.id,
+            WorkerRow.name == name,
+            col(WorkerRow.stopped_at).is_(None),
+        )
+    ).first()
 
 
 def _review_obstacle(
@@ -118,6 +131,15 @@ def _review_obstacle(
         return f"{reviewer} is already reviewing it"
     if _settled_by(session, card, reviewer):
         return f"{reviewer} already reviewed {short_sha(card.head_sha)}"
+    excluded = excluded_agent(session, card)
+    if (
+        excluded is not None
+        and same_agent_key(_worker_agent(session, project, reviewer)) == excluded
+    ):
+        return (
+            f"it was implemented with {excluded}, and the project counts approvals only from "
+            "another agent"
+        )
     approved = len(approvers(session, card))
     if approved + len(reviews) >= project.required_approvals:
         return (
@@ -155,6 +177,7 @@ def review_from_row(
         task_key=key,
         project_id=row.project_id,
         reviewer=row.reviewer,
+        agent=row.agent,
         worker_id=row.worker_id,
         head_sha=row.head_sha,
         lease_expires_at=row.lease_expires_at,
@@ -240,18 +263,20 @@ def claim_review(
             return ClaimResult(claimed=False, reason=NOTHING_TO_REVIEW)
         idea, card = chosen
 
-    worker_id = session.exec(
-        select(WorkerRow.id).where(
+    worker = session.exec(
+        select(WorkerRow.id, WorkerRow.agent).where(
             WorkerRow.project_id == project.id,
             WorkerRow.name == reviewer,
             col(WorkerRow.stopped_at).is_(None),
         )
     ).first()
+    worker_id, worker_agent = worker if worker is not None else (None, None)
     review = TaskReviewRow(
         id=new_id(),
         idea_id=idea.id,
         project_id=project.id,
         reviewer=reviewer,
+        agent=worker_agent or None,
         worker_id=worker_id,
         head_sha=card.head_sha,
         lease_expires_at=timestamp + lease,

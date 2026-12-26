@@ -84,6 +84,8 @@ class ProjectSettings(ApiModel):
     required_approvals: RequiredApprovals | None = None
     # Rework verdicts in a row after which a task is blocked for a human.
     max_review_rounds: MaxReviewRounds | None = None
+    # Count an approval only from a reviewer whose agent differs from the implementer's.
+    distinct_review_agents: bool | None = None
 
 
 class ProjectCreate(ProjectSettings):

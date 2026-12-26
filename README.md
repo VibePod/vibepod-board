@@ -607,6 +607,13 @@ A *review worker* is a regular worker started in review mode. It never writes co
 whether the work on a task's branch needs rework or is ready for a PR. Several review workers,
 such as a Claude and a Codex one, can review the same task at once.
 
+- **Approvals from another agent.** With `distinctReviewAgents` (on for new projects, off for
+  projects from before it; `PATCH /api/projects/:id/settings` or the `update_project_settings`
+  MCP tool), an approval counts only when the reviewer's agent differs from the agent of the
+  task's latest reported implementation run. A review worker with the implementer's agent
+  can't claim the task, and the claim says why. Each review records its worker's agent, which
+  the API, MCP tools and the task view show. A task whose implementation run was never
+  reported counts every approval.
 - **Settings.** A project's `requiredApprovals` (1 to 5, default 1) is how many distinct
   reviewers must approve a task's head commit, and `maxReviewRounds` (1 to 10, default 3) how
   many rework verdicts in a row send it back before it is blocked for a human. Edit them in the
