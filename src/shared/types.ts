@@ -22,6 +22,8 @@ export type Project = {
   requiredApprovals?: number;
   /** Rework verdicts in a row after which a task is blocked for a human. */
   maxReviewRounds?: number;
+  /** Count an approval only from a reviewer whose agent differs from the implementer's. */
+  distinctReviewAgents?: boolean;
   /** Set while the project is archived: out of the active views and read-only. */
   archivedAt?: string | null;
   /** How much the project holds, as the project list reports it. */
@@ -571,6 +573,8 @@ export type TaskReview = {
   id: string;
   ideaId: string;
   reviewer: string;
+  /** The reviewing worker's agent, such as claude. */
+  agent?: string;
   headSha?: string;
   open: boolean;
   verdict?: ReviewVerdict;

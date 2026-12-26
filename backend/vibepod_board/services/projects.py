@@ -87,6 +87,7 @@ def create_project(
     summary: str | None = None,
     required_approvals: int | None = None,
     max_review_rounds: int | None = None,
+    distinct_review_agents: bool | None = None,
 ) -> Project:
     assert_title(title, "Project")
     key = normalize_project_key(key)
@@ -101,7 +102,7 @@ def create_project(
         created_at=timestamp,
         updated_at=timestamp,
     )
-    _apply_review_settings(row, required_approvals, max_review_rounds)
+    _apply_review_settings(row, required_approvals, max_review_rounds, distinct_review_agents)
     session.add(row)
     session.flush()
     add_activity(session, "project.created", f"Created project: {row.title}", timestamp)
@@ -141,12 +142,17 @@ def update_project(
 
 
 def _apply_review_settings(
-    row: ProjectRow, required_approvals: int | None, max_review_rounds: int | None
+    row: ProjectRow,
+    required_approvals: int | None,
+    max_review_rounds: int | None,
+    distinct_review_agents: bool | None = None,
 ) -> None:
     if required_approvals is not None:
         row.required_approvals = required_approvals
     if max_review_rounds is not None:
         row.max_review_rounds = max_review_rounds
+    if distinct_review_agents is not None:
+        row.distinct_review_agents = distinct_review_agents
 
 
 @transactional
@@ -156,6 +162,7 @@ def update_project_settings(
     project: str,
     required_approvals: int | None = None,
     max_review_rounds: int | None = None,
+    distinct_review_agents: bool | None = None,
 ) -> Project:
     """Changes how review workers treat the project's tasks: the approvals a task needs for
     its head commit, and the rework verdicts in a row after which it is blocked. Unlike the
@@ -172,9 +179,9 @@ def update_project_settings(
         .execution_options(populate_existing=True)
     ).one()
     assert_project_active(session, row.id)
-    _apply_review_settings(row, required_approvals, max_review_rounds)
+    _apply_review_settings(row, required_approvals, max_review_rounds, distinct_review_agents)
     timestamp = now()
-    if required_approvals is not None:
+    if required_approvals is not None or distinct_review_agents is False:
         promote_approved(
             session, row.id, row.required_approvals, timestamp, actor_for(session, access)
         )

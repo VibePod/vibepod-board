@@ -173,7 +173,7 @@ def test_imports_a_bundle_as_a_new_project(store: Store, column: BoardColumn) ->
     round_trip = export_project(s, bundle.project.id)
 
     # The review settings stay behind, so the new project starts with the defaults.
-    settings = {"requiredApprovals": 1, "maxReviewRounds": 3}
+    settings = {"requiredApprovals": 1, "maxReviewRounds": 3, "distinctReviewAgents": True}
     assert dump(result) == {"item": {**dump(bundle.project), **settings}, "replaced": False}
     expected = dump(bundle)
     match_object(

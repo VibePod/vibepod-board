@@ -56,7 +56,12 @@ AUTOMATION_CARD_FIELDS = {
 }
 # Review settings are how a board automates the project, not part of the project's content,
 # and whether it is archived is up to the board it lives on: an import is always active.
-AUTOMATION_PROJECT_FIELDS = {"required_approvals", "max_review_rounds", "archived_at"}
+AUTOMATION_PROJECT_FIELDS = {
+    "required_approvals",
+    "max_review_rounds",
+    "distinct_review_agents",
+    "archived_at",
+}
 
 
 def export_project(session: Session, project_id: str) -> ProjectBundle:

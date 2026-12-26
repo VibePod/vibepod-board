@@ -12,7 +12,7 @@ from vibepod_board.errors import BadRequest
 from vibepod_board.services.common import add_activity, lock
 from vibepod_board.services.history import add_task_event
 from vibepod_board.services.references import task_keys
-from vibepod_board.tables import BoardCardRow, IdeaRow, TaskReviewRow
+from vibepod_board.tables import BoardCardRow, IdeaRow, ProjectRow, TaskReviewRow, TaskRunRow
 
 MIN_REQUIRED_APPROVALS = 1
 MAX_REQUIRED_APPROVALS = 5
@@ -99,10 +99,43 @@ def _at_head(card: BoardCardRow) -> list:
     return conditions
 
 
+def implementer_agent(session: Session, idea_id: str) -> str | None:
+    """The agent of the task's latest reported implementation run, such as claude."""
+    agent = session.exec(
+        select(TaskRunRow.agent)
+        .where(
+            TaskRunRow.idea_id == idea_id,
+            TaskRunRow.kind == "implement",
+            col(TaskRunRow.agent).is_not(None),
+        )
+        .order_by(col(TaskRunRow.created_at).desc())
+    ).first()
+    return same_agent_key(agent)
+
+
+def same_agent_key(agent: str | None) -> str | None:
+    """How two agent names compare: `Claude ` and `claude` are the same agent."""
+    return agent.strip().lower() or None if agent else None
+
+
+def excluded_agent(session: Session, card: BoardCardRow) -> str | None:
+    """The agent whose approvals don't count for the card: the implementer's, when the
+    project counts approvals only from other agents."""
+    if not card.idea_id:
+        return None
+    project = session.get(ProjectRow, card.project_id)
+    if project is None or not project.distinct_review_agents:
+        return None
+    return implementer_agent(session, card.idea_id)
+
+
 def approvers(session: Session, card: BoardCardRow) -> list[str]:
-    """Distinct reviewers that approved the card's current head commit, first approval first."""
+    """Distinct reviewers that approved the card's current head commit, first approval first.
+    With the project's `distinct_review_agents`, approvals from the implementer's agent
+    don't count."""
     if not card.idea_id:
         return []
+    excluded = excluded_agent(session, card)
     rows = session.exec(
         select(TaskReviewRow)
         .where(
@@ -114,6 +147,8 @@ def approvers(session: Session, card: BoardCardRow) -> list[str]:
     ).all()
     identities = {}
     for row in rows:
+        if excluded is not None and same_agent_key(row.agent) == excluded:
+            continue
         identity = row.actor_identity or f"worker:{row.reviewer}"
         identities.setdefault(identity, row.reviewer)
     return list(identities.values())
