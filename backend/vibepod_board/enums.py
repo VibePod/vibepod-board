@@ -34,6 +34,40 @@ class Workflow(StrEnum):
     SIMPLE = "simple"
 
 
+class TaskState(StrEnum):
+    """How far a task is, as its personal plan shows it, whatever columns its project has."""
+
+    # Not started: no card yet, or a card in Ready or Planned.
+    TODO = "todo"
+    # In progress, in Review or in PR ready.
+    DOING = "doing"
+    DONE = "done"
+
+
+class PlanSlot(StrEnum):
+    """Where a task is in somebody's personal plan: when they mean to do it."""
+
+    # The up to three tasks that count now. Each has a number, 1 to 3.
+    BIG3 = "big3"
+    # The up to five that come next.
+    BIG5 = "big5"
+    THIS_WEEK = "this_week"
+    NEXT_WEEK = "next_week"
+    # Without a week of its own.
+    LATER = "later"
+    # Planned for a week that is over. Nobody puts a task here; it gets here by itself.
+    LEFT_OVER = "left_over"
+
+
+class PlanNeed(StrEnum):
+    """Why a task of an automated project cannot go on without a person."""
+
+    # Approved, but without a pull request.
+    PULL_REQUEST = "pull_request"
+    # A worker asked a question.
+    ANSWER = "answer"
+
+
 class DocumentKind(StrEnum):
     EXECUTION_PLAN = "execution_plan"
     DESIGN = "design"

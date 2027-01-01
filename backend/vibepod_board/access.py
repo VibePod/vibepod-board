@@ -133,6 +133,15 @@ def assert_can_access_project(access: AccessContext, project_id: str) -> None:
     raise Forbidden(f"Token is not allowed to access project: {project_id}")
 
 
+def assert_permitted(access: AccessContext, project_id: str, *needs: Requirement) -> None:
+    """For an operation that in some cases does more than what the policy lists it for."""
+    if not isinstance(access, TokenAccess):
+        return
+    lacking = policy.missing(access.permissions.get(project_id, {}), needs)
+    if lacking is not None:
+        raise Forbidden(f"{policy.denial(lacking)} in project: {project_id}")
+
+
 def require_admin(access: AccessContext) -> None:
     if not isinstance(access, AdminAccess):
         raise Forbidden("Admin access required")

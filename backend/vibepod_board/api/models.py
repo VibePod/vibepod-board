@@ -2,6 +2,7 @@
 titles are trimmed, and numbers and booleans must be real JSON numbers and booleans."""
 
 import re
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -24,6 +25,7 @@ from vibepod_board.enums import (
     ReleaseOutcome,
     ReviewVerdict,
     RunOutcome,
+    TaskState,
     WorkerStatus,
     WorkerStep,
     Workflow,
@@ -429,3 +431,111 @@ class CancelReviewRequest(ApiModel):
 class ApproveRequest(ApiModel):
     note: StrictStr | None = None
     expected_updated_at: RequiredText | None = None
+
+
+def _number_as_text(value: Any) -> Any:
+    # "3 is done" easily becomes the number 3; a task is still named by text.
+    return str(value) if isinstance(value, int) and not isinstance(value, bool) else value
+
+
+PlannedTask = Annotated[
+    StrictStr,
+    BeforeValidator(_number_as_text),
+    AfterValidator(_required_trimmed),
+    Field(
+        description="1, 2 or 3 for that BIG 3 task, any other bare number for a task of the "
+        "personal project, else a key such as VP-236 or an id."
+    ),
+]
+GivenSlot = Annotated[
+    Literal["big3", "big5", "this_week", "next_week", "later", "none"],
+    Field(
+        description="When to do it: big3 (now, at most three), big5 (next, at most five), "
+        "this_week, next_week, later, or none to take it out of the plan."
+    ),
+]
+Big3Number = Annotated[
+    StrictInt, Field(ge=1, le=3, description="Its number in big3; the lowest free one if omitted.")
+]
+Replaced = Annotated[
+    PlannedTask,
+    Field(description="When big3 or big5 is full: the task in it that goes back to this week."),
+]
+PlanMoment = Annotated[
+    StrictStr,
+    Field(description="ISO date or timestamp. Without an offset it is in the plan's time zone."),
+]
+
+
+class PlanItems[T: ApiModel](ApiModel):
+    items: Annotated[list[T], Field(min_length=1, max_length=BATCH_LIMIT)]
+
+    def changes(self) -> list[dict[str, Any]]:
+        return [item.model_dump(exclude_unset=True, by_alias=False) for item in self.items]
+
+
+class PlanMove(ApiModel):
+    task: PlannedTask
+    slot: GivenSlot
+    position: Big3Number | None = None
+    replace: Replaced | None = None
+
+
+class PlanState(ApiModel):
+    task: PlannedTask
+    state: Annotated[TaskState, Field(description="todo, doing or done.")]
+    completed_at: Annotated[
+        PlanMoment | None, Field(description="When it was done, if not just now.")
+    ] = None
+
+
+class PlanAdd(ApiModel):
+    title: RequiredText
+    project: Annotated[
+        RequiredText | None,
+        Field(description="Project id, key or title; the personal project if omitted."),
+    ] = None
+    details: Annotated[
+        StrictStr | None,
+        Field(description="Markdown. Lines such as `- [ ] Write the intro` are its steps."),
+    ] = None
+    labels: Annotated[
+        list[StrictStr] | None, Field(description="`quick` marks something small to do anytime.")
+    ] = None
+    priority: Priority | None = None
+    due_at: Annotated[PlanMoment | None, Field(description="When to have it done.")] = None
+    closes_at: Annotated[
+        PlanMoment | None, Field(description="The real deadline, when that is later.")
+    ] = None
+    slot: Annotated[GivenSlot | None, Field(description="this_week if omitted.")] = None
+    position: Big3Number | None = None
+    replace: Replaced | None = None
+    state: Annotated[
+        TaskState, Field(description="done logs something that was finished already.")
+    ] = TaskState.TODO
+    completed_at: Annotated[
+        PlanMoment | None, Field(description="When it was done, if not just now.")
+    ] = None
+
+
+class PlanMoves(PlanItems[PlanMove]):
+    pass
+
+
+class PlanStates(PlanItems[PlanState]):
+    pass
+
+
+class PlanAdds(PlanItems[PlanAdd]):
+    pass
+
+
+class PlanSettingsUpdate(ApiModel):
+    # An IANA name such as Europe/Vienna.
+    time_zone: StrictStr | None = None
+    # 7, 14, 21 or 28.
+    period_days: StrictInt | None = None
+    # The last day of any one period.
+    period_end: date | None = None
+    # The personal project, by id, key or title.
+    project: StrictStr | None = None

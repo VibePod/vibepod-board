@@ -182,7 +182,7 @@ def test_sign_in_issues_a_token_scoped_to_the_approved_projects(
     )
     tools = client.post("/mcp", json=TOOLS_LIST, headers={**MCP_HEADERS, **headers})
     assert tools.status_code == 200, tools.text
-    assert len(tools.json()["result"]["tools"]) == 60
+    assert len(tools.json()["result"]["tools"]) == 65
 
 
 def test_a_code_works_once_and_only_with_the_right_verifier(

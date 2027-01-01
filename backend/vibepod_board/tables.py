@@ -2,13 +2,14 @@
 column, so databases created by either backend are interchangeable."""
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -509,3 +510,69 @@ class UserProjectRow(SQLModel, table=True):
     project_id: str = Field(
         sa_column=Column(Text, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
     )
+
+
+class PlanEntryRow(SQLModel, table=True):
+    """Where one task is in the plan of one person. The plan belongs to the person and not to
+    the task: two people can plan the same task, and neither sees the other's plan."""
+
+    __tablename__ = "plan_entries"
+    __table_args__ = (
+        # The admin has no user row, and two NULLs would count as different owners.
+        Index(
+            "plan_entries_owner_task_key",
+            text("COALESCE(owner_user_id, ''::text)"),
+            "idea_id",
+            unique=True,
+        ),
+        Index(
+            "plan_entries_owner_position_key",
+            text("COALESCE(owner_user_id, ''::text)"),
+            "position",
+            unique=True,
+            postgresql_where=text("position IS NOT NULL"),
+        ),
+        Index("plan_entries_idea_idx", "idea_id"),
+    )
+
+    id: str = Field(sa_column=Column(Text, primary_key=True))
+    # None for the admin.
+    owner_user_id: str | None = _foreign_key("users.id", "CASCADE", nullable=True)
+    idea_id: str = _foreign_key("ideas.id", "CASCADE")
+    # big3, big5, week or later.
+    slot: str = Field(sa_column=Column(Text, nullable=False))
+    # 1 to 3 in BIG 3, where a task keeps its number; nothing elsewhere.
+    position: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
+    # The first day of the week a `week` entry is for. Whether that is this week, the next
+    # one or one that is over follows from today, so nothing has to run when a week ends.
+    week_start: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
+    # The order within a slot.
+    rank: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default=text("0"))
+    )
+    # When the task came to its slot.
+    since: datetime = _timestamp()
+    created_at: datetime = _timestamp()
+    updated_at: datetime = _timestamp()
+
+
+class PlanSettingsRow(SQLModel, table=True):
+    """How one person plans. Without a row, or where a column is empty, the defaults of
+    `plan_calendar` apply."""
+
+    __tablename__ = "plan_settings"
+    __table_args__ = (
+        Index("plan_settings_owner_key", text("COALESCE(owner_user_id, ''::text)"), unique=True),
+    )
+
+    id: str = Field(sa_column=Column(Text, primary_key=True))
+    # None for the admin.
+    owner_user_id: str | None = _foreign_key("users.id", "CASCADE", nullable=True)
+    time_zone: str | None = _text()
+    period_days: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
+    # The last day of any one period; the others follow from it.
+    period_end: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
+    # The personal project: its tasks go by their bare number and need no planning to show.
+    project_id: str | None = _foreign_key("projects.id", "SET NULL", nullable=True)
+    created_at: datetime = _timestamp()
+    updated_at: datetime = _timestamp()

@@ -128,8 +128,7 @@ def next_task_number(session: Session, project_id: str) -> int:
     return project.last_task_number
 
 
-@transactional
-def create_idea(
+def add_idea(
     session: Session,
     access: AccessContext,
     title: str,
@@ -146,7 +145,8 @@ def create_idea(
     priority: str | None = None,
     due_at: str | datetime | None = None,
     closes_at: str | datetime | None = None,
-) -> Idea:
+) -> IdeaRow:
+    """Creates a task without a transaction of its own, for a write that does more."""
     assert_title(title, "Idea")
     resolved_project_id = _project_for_create(session, access, project_id)
     # The number comes with the project's lock, so a switch of its workflow is either over
@@ -183,7 +183,18 @@ def create_idea(
     add_activity(session, "idea.created", f"Created idea: {idea.title}", timestamp)
     if simple:
         ensure_card(session, idea, timestamp)
-    return decorate_idea(session, idea)
+    return idea
+
+
+@transactional
+def create_idea(
+    session: Session,
+    access: AccessContext,
+    title: str,
+    project_id: str | None = None,
+    **fields: Any,
+) -> Idea:
+    return decorate_idea(session, add_idea(session, access, title, project_id, **fields))
 
 
 def _label(session: Session, idea: IdeaRow) -> str:
@@ -258,7 +269,7 @@ def _end_claim_on_denial(
     )
 
 
-def _apply_idea_update(
+def apply_idea_update(
     session: Session,
     access: AccessContext,
     reference: str,
@@ -366,7 +377,7 @@ def _readiness_fields(readiness: Any) -> tuple[Any, str | None]:
 @transactional
 def update_idea(session: Session, access: AccessContext, idea_id: str, **changes: Any) -> Idea:
     timestamp = now()
-    idea, joins_board = _apply_idea_update(session, access, idea_id, timestamp, **changes)
+    idea, joins_board = apply_idea_update(session, access, idea_id, timestamp, **changes)
     if joins_board:
         add_activity(session, "idea.ready", f"Marked idea ready: {idea.title}", timestamp)
     else:
@@ -389,9 +400,7 @@ def update_ideas(
         changes = dict(item)
         reference = changes.pop("id")
         try:
-            idea, _joins_board = _apply_idea_update(
-                session, access, reference, timestamp, **changes
-            )
+            idea, _joins_board = apply_idea_update(session, access, reference, timestamp, **changes)
         except BoardError as error:
             raise batch_error(index, reference, error) from error
         written.append(idea)

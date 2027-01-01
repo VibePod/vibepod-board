@@ -51,6 +51,7 @@ from vibepod_board.enums import (
 )
 from vibepod_board.errors import BoardError
 from vibepod_board.github import GitHubClient
+from vibepod_board.mcp_plan import add_plan_tools
 from vibepod_board.oauth import BoardOAuthProvider
 from vibepod_board.services import (
     automation,
@@ -1681,4 +1682,5 @@ def create_mcp_server(
             }
         )
 
+    add_plan_tools(mcp, run)
     return mcp
