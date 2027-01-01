@@ -5,10 +5,13 @@ import {
   type IdeaStatus,
 } from "../shared/types.js";
 import { matchesAssigneeFilter } from "./assigneeFilterUtils.js";
+import { compareDue, comparePriority } from "./taskDates.js";
 
 export const taskSortOptions = [
   "created_desc",
   "updated_desc",
+  "due_asc",
+  "priority_asc",
   "title_asc",
   "status_asc",
   "rating_desc",
@@ -161,6 +164,20 @@ const compareTasks = (
   if (sort === "updated_desc") {
     return (
       b.updatedAt.localeCompare(a.updatedAt) ||
+      b.createdAt.localeCompare(a.createdAt)
+    );
+  }
+  if (sort === "due_asc") {
+    return (
+      compareDue(a, b) ||
+      comparePriority(a, b) ||
+      b.createdAt.localeCompare(a.createdAt)
+    );
+  }
+  if (sort === "priority_asc") {
+    return (
+      comparePriority(a, b) ||
+      compareDue(a, b) ||
       b.createdAt.localeCompare(a.createdAt)
     );
   }

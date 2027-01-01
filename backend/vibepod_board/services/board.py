@@ -23,6 +23,7 @@ from vibepod_board.services.common import (
     assert_unchanged,
     card_details_for_idea,
     card_from_row,
+    given_timestamp,
     lock,
     new_id,
     normalize_optional_text,
@@ -298,6 +299,21 @@ def require_active_card(session: Session, access: AccessContext, reference: str)
     return card
 
 
+def _given_completion(
+    card: BoardCardRow, completed_at: str | datetime, timestamp: datetime
+) -> datetime:
+    """Work is often logged afterwards, so the day a card was done can be set. It can't be
+    cleared: a done card always has one."""
+    if card.column_name != BoardColumn.DONE:
+        raise BadRequest("Only a card in the done column has a completion date")
+    completed = given_timestamp(completed_at, "completedAt")
+    if completed is None:
+        raise BadRequest("A done card needs a completion date")
+    if completed > timestamp:
+        raise BadRequest("The completion date is in the future")
+    return completed
+
+
 def _apply_card_update(
     session: Session,
     access: AccessContext,
@@ -311,6 +327,7 @@ def _apply_card_update(
     assignee: str | None = None,
     suggested_pr_title: str | None = None,
     suggested_pr_body: str | None = None,
+    completed_at: str | datetime | None = None,
     expected_updated_at: Any = None,
 ) -> tuple[BoardCardRow, bool]:
     """One card write without its own transaction or activity row, so a batch can apply
@@ -337,6 +354,10 @@ def _apply_card_update(
                     timestamp,
                 )
         card.column_name = column
+        if moved:
+            card.completed_at = timestamp if column == BoardColumn.DONE else None
+    if completed_at is not None:
+        card.completed_at = _given_completion(card, completed_at, timestamp)
     if isinstance(branch_name, str):
         card.branch_name = normalize_optional_text(branch_name)
     if details is not None:

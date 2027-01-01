@@ -1,4 +1,4 @@
-"""Project export/import bundle (versions 1 to 5).
+"""Project export/import bundle (versions 1 to 6).
 
 Port of `src/shared/projectBundle.ts`: strict shapes (unknown fields are rejected) plus the
 relationship rules that keep a bundle self-contained. The client validates with the TS copy
@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from vibepod_board.enums import BoardColumn, DocumentKind, IdeaStatus
+from vibepod_board.enums import BoardColumn, DocumentKind, IdeaStatus, Priority
 from vibepod_board.graph import find_cyclic_task_ids, normalize_ids
 from vibepod_board.schemas import ApiModel, Timestamp
 
@@ -83,6 +83,9 @@ class BundleIdea(BundleModel):
     repository_local_path: StrictStr | None = None
     repository_remote_url: StrictStr | None = None
     assignee: StrictStr | None = None
+    priority: Priority | None = None
+    due_at: BundleTimestamp | None = None
+    closes_at: BundleTimestamp | None = None
     readiness_score: Score | None = None
     readiness_reason: StrictStr | None = None
     readiness_evaluated_at: BundleTimestamp | None = None
@@ -121,6 +124,7 @@ class BundleBoardCard(BundleModel):
     readiness_score: Score | None = None
     readiness_reason: StrictStr | None = None
     readiness_evaluated_at: BundleTimestamp | None = None
+    completed_at: BundleTimestamp | None = None
     archived_at: BundleTimestamp | None = None
     created_at: BundleTimestamp
     updated_at: BundleTimestamp
@@ -163,6 +167,8 @@ SUGGESTED_PULL_REQUEST_FIELDS = (
     "suggested_pr_by",
     "suggested_pr_at",
 )
+# Fields added by bundle version 6.
+TASK_DATE_FIELDS = ("priority", "due_at", "closes_at")
 GITHUB_SYNC_FIELDS = (
     "github_repository",
     "github_issue_state",
@@ -177,8 +183,9 @@ def _duplicates[T](values: Iterable[T]) -> list[T]:
 
 class ProjectBundle(BundleModel):
     # 2 adds GitHub sync state on tasks, 3 archived board cards, 4 linked pull requests on
-    # board cards, 5 suggested pull requests on board cards; older bundles are still accepted.
-    bundle_version: Literal[1, 2, 3, 4, 5]
+    # board cards, 5 suggested pull requests on board cards, 6 priority and dates on tasks and
+    # completion dates on board cards; older bundles are still accepted.
+    bundle_version: Literal[1, 2, 3, 4, 5, 6]
     exported_at: BundleTimestamp
     project: BundleProject
     ideas: list[BundleIdea]
@@ -234,6 +241,17 @@ def relationship_issues(bundle: ProjectBundle) -> list[str]:
             for card in bundle.board_cards
             if any(getattr(card, field) is not None for field in SUGGESTED_PULL_REQUEST_FIELDS)
         ][:1]
+    if bundle.bundle_version < 6:
+        dated = any(
+            getattr(idea, field) is not None for idea in bundle.ideas for field in TASK_DATE_FIELDS
+        ) or any(card.completed_at is not None for card in bundle.board_cards)
+        if dated:
+            issues.append("Priorities and dates require bundleVersion 6")
+    issues += [
+        f"Completed board card must be in done: {card.id}"
+        for card in bundle.board_cards
+        if card.completed_at is not None and card.column != BoardColumn.DONE
+    ]
     if bundle.bundle_version == 1:
         issues += [
             "GitHub sync fields require bundleVersion 2"

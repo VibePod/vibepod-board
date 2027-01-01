@@ -99,12 +99,24 @@ def decorate_cards(session: Session, cards: list[BoardCard]) -> list[BoardCard]:
     if not idea_ids:
         return cards
     context = _dependency_context(session, idea_ids)
+    planning = {
+        idea_id: {"priority": priority, "due_at": due_at, "closes_at": closes_at}
+        for idea_id, priority, due_at, closes_at in session.exec(
+            select(IdeaRow.id, IdeaRow.priority, IdeaRow.due_at, IdeaRow.closes_at).where(
+                col(IdeaRow.id).in_(idea_ids)
+            )
+        )
+    }
     decorated = []
     for card in cards:
         depends_on = context.depends_on.get(card.idea_id, []) if card.idea_id else []
         decorated.append(
             card.model_copy(
-                update={"depends_on": depends_on, "blocked_by": context.blocked_by(depends_on)}
+                update={
+                    "depends_on": depends_on,
+                    "blocked_by": context.blocked_by(depends_on),
+                    **planning.get(card.idea_id or "", {}),
+                }
             )
         )
     return decorated

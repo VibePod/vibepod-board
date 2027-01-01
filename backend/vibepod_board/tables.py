@@ -133,6 +133,11 @@ class IdeaRow(SQLModel, table=True):
     repository_remote_url: str | None = _text()
     # Free text naming whoever holds the task; the task owns it and its card mirrors it.
     assignee: str | None = _text()
+    # A, B or C.
+    priority: str | None = _text()
+    # When its owner wants to have it done, and the real deadline after which it is too late.
+    due_at: datetime | None = _timestamp(nullable=True)
+    closes_at: datetime | None = _timestamp(nullable=True)
     readiness_score: int | None = Field(default=None, sa_column=Column(Integer))
     readiness_reason: str | None = _text()
     readiness_evaluated_at: datetime | None = _timestamp(nullable=True)
@@ -192,6 +197,9 @@ class BoardCardRow(SQLModel, table=True):
     readiness_score: int | None = Field(default=None, sa_column=Column(Integer))
     readiness_reason: str | None = _text()
     readiness_evaluated_at: datetime | None = _timestamp(nullable=True)
+    # When the card came to done. Editable, since work is often logged afterwards; empty in
+    # every other column.
+    completed_at: datetime | None = _timestamp(nullable=True)
     # Set when a done card leaves the board; the card and its task are kept.
     archived_at: datetime | None = _timestamp(nullable=True)
     # An automated claim: a lease the holder (the assignee) keeps renewing. It lapses at

@@ -30,6 +30,8 @@ from vibepod_board.services.common import (
     assert_project_active,
     assert_title,
     assert_unchanged,
+    given_priority,
+    given_timestamp,
     idea_from_row,
     lock,
     new_id,
@@ -140,6 +142,9 @@ def create_idea(
     repository_remote_url: str | None = None,
     github_issue_url: str | None = None,
     assignee: str | None = None,
+    priority: str | None = None,
+    due_at: str | datetime | None = None,
+    closes_at: str | datetime | None = None,
 ) -> Idea:
     assert_title(title, "Idea")
     resolved_project_id = _project_for_create(session, access, project_id)
@@ -157,6 +162,9 @@ def create_idea(
         repository_local_path=normalize_optional_text(repository_local_path),
         repository_remote_url=normalize_optional_text(repository_remote_url),
         assignee=normalize_optional_text(assignee),
+        priority=given_priority(priority),
+        due_at=None if due_at is None else given_timestamp(due_at, "dueAt"),
+        closes_at=None if closes_at is None else given_timestamp(closes_at, "closesAt"),
         created_at=timestamp,
         updated_at=timestamp,
     )
@@ -258,6 +266,9 @@ def _apply_idea_update(
     repository_remote_url: str | None = None,
     github_issue_url: str | None = None,
     assignee: str | None = None,
+    priority: str | None = None,
+    due_at: str | datetime | None = None,
+    closes_at: str | datetime | None = None,
     on_board: bool | None = None,
     readiness: Any = None,
     expected_updated_at: Any = None,
@@ -287,6 +298,12 @@ def _apply_idea_update(
         idea.repository_remote_url = normalize_optional_text(repository_remote_url)
     if assignee is not None:
         idea.assignee = normalize_optional_text(assignee)
+    if priority is not None:
+        idea.priority = given_priority(priority)
+    if due_at is not None:
+        idea.due_at = given_timestamp(due_at, "dueAt")
+    if closes_at is not None:
+        idea.closes_at = given_timestamp(closes_at, "closesAt")
     if github_issue_url is not None:
         link_url(session, idea, github_issue_url)
 

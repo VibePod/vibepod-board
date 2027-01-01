@@ -1,11 +1,13 @@
 """Project export/import. An import either creates the project or, with confirmation,
 replaces an existing project with the same key; either way it is one transaction."""
 
+from datetime import datetime
+
 from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from vibepod_board.access import token_access
-from vibepod_board.bundle import ProjectBundle, parse_project_bundle
+from vibepod_board.bundle import BundleBoardCard, ProjectBundle, parse_project_bundle
 from vibepod_board.enums import BoardColumn
 from vibepod_board.errors import Conflict
 from vibepod_board.github import normalize_repository
@@ -54,6 +56,8 @@ AUTOMATION_CARD_FIELDS = {
     "handed_over_at",
     "review_rounds",
 }
+# Read from the task when a card is shown; the task in the bundle carries them.
+TASK_CARD_FIELDS = {"priority", "due_at", "closes_at"}
 # Review settings are how a board automates the project, not part of the project's content,
 # and whether it is archived is up to the board it lives on: an import is always active.
 AUTOMATION_PROJECT_FIELDS = {"required_approvals", "max_review_rounds", "archived_at"}
@@ -75,12 +79,13 @@ def export_project(session: Session, project_id: str) -> ProjectBundle:
             ideas[index] = idea.model_copy(update={"assignee": None})
     return parse_project_bundle(
         {
-            "bundleVersion": 5,
+            "bundleVersion": 6,
             "exportedAt": format_timestamp(now()),
             "project": project.model_dump(mode="json", exclude=AUTOMATION_PROJECT_FIELDS),
             "ideas": [idea.model_dump(mode="json") for idea in ideas],
             "boardCards": [
-                card.model_dump(mode="json", exclude=AUTOMATION_CARD_FIELDS) for card in cards
+                card.model_dump(mode="json", exclude=AUTOMATION_CARD_FIELDS | TASK_CARD_FIELDS)
+                for card in cards
             ],
             "readinessEvents": [
                 event.model_dump(mode="json")
@@ -120,6 +125,14 @@ def _assert_ids_available(session: Session, bundle: ProjectBundle, destination: 
             raise Conflict(f"Readiness event ID is already used by another project: {collision}")
 
 
+def _completion(card: BundleBoardCard) -> datetime | None:
+    """When a card was done. A bundle from before version 6 does not say, so it is the closest
+    moment that bundle does hold, as for the cards that were on the board already."""
+    if card.column != BoardColumn.DONE:
+        return None
+    return card.completed_at or card.archived_at or card.updated_at
+
+
 def _insert_children(session: Session, bundle: ProjectBundle, destination: str) -> None:
     for idea in bundle.ideas:
         session.add(
@@ -144,6 +157,9 @@ def _insert_children(session: Session, bundle: ProjectBundle, destination: str) 
                 repository_local_path=idea.repository_local_path,
                 repository_remote_url=idea.repository_remote_url,
                 assignee=idea.assignee,
+                priority=idea.priority,
+                due_at=idea.due_at,
+                closes_at=idea.closes_at,
                 readiness_score=idea.readiness_score,
                 readiness_reason=idea.readiness_reason,
                 readiness_evaluated_at=idea.readiness_evaluated_at,
@@ -193,6 +209,7 @@ def _insert_children(session: Session, bundle: ProjectBundle, destination: str) 
                 readiness_score=card.readiness_score,
                 readiness_reason=card.readiness_reason,
                 readiness_evaluated_at=card.readiness_evaluated_at,
+                completed_at=_completion(card),
                 archived_at=card.archived_at,
                 created_at=card.created_at,
                 updated_at=card.updated_at,

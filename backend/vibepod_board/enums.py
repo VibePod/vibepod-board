@@ -8,6 +8,14 @@ class IdeaStatus(StrEnum):
     DENIED = "denied"
 
 
+class Priority(StrEnum):
+    """How important a task is; A comes first."""
+
+    A = "A"
+    B = "B"
+    C = "C"
+
+
 class BoardColumn(StrEnum):
     READY = "ready"
     PLANNED = "planned"

@@ -12,6 +12,7 @@ from sqlalchemy import delete
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, select
 
+from vibepod_board.enums import Priority
 from vibepod_board.errors import BadRequest, Conflict, NotFound
 from vibepod_board.schemas import (
     ActivityEvent,
@@ -71,6 +72,30 @@ def normalize_optional_text(value: str | None) -> str | None:
     if value is None:
         return None
     return value.strip() or None
+
+
+def given_timestamp(value: str | datetime, name: str) -> datetime | None:
+    """A timestamp given to a write. An empty string clears the field, as it does for text."""
+    if isinstance(value, str):
+        if not value.strip():
+            return None
+        try:
+            value = datetime.fromisoformat(value.strip())
+        except ValueError as error:
+            raise BadRequest(f"{name} must be an ISO timestamp: {value}") from error
+    if value.tzinfo is None:
+        raise BadRequest(f"{name} must carry a UTC offset: {value.isoformat()}")
+    return value
+
+
+def given_priority(value: str | None) -> str | None:
+    """A priority given to a write: A, B or C, or blank for none."""
+    priority = (value or "").strip().upper()
+    if not priority:
+        return None
+    if priority not in {item.value for item in Priority}:
+        raise BadRequest(f"Priority must be A, B or C: {value}")
+    return priority
 
 
 def suggest_pull_request(

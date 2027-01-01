@@ -1,5 +1,6 @@
-import type { Idea, IdeaStatus } from "../shared/types.js";
+import type { Idea, IdeaStatus, TaskPriority } from "../shared/types.js";
 import { formatListField, parseListField } from "./formUtils.js";
+import { fromDateTimeInput, toDateTimeInput } from "./taskDates.js";
 import { formatTaskId } from "./taskIdentity.js";
 
 export type TaskDraft = {
@@ -14,6 +15,10 @@ export type TaskDraft = {
   repositoryRemoteUrl: string;
   githubIssueUrl: string;
   assignee: string;
+  priority: TaskPriority | "";
+  /** As the date fields hold them, in the reader's time zone. */
+  dueAt: string;
+  closesAt: string;
   status: IdeaStatus;
 };
 
@@ -27,6 +32,9 @@ export const emptyTaskDraft = (): TaskDraft => ({
   repositoryRemoteUrl: "",
   githubIssueUrl: "",
   assignee: "",
+  priority: "",
+  dueAt: "",
+  closesAt: "",
   status: "idea",
 });
 
@@ -44,10 +52,28 @@ export const taskToDraft = (idea: Idea, projectKey?: string): TaskDraft => ({
   repositoryRemoteUrl: idea.repositoryRemoteUrl ?? "",
   githubIssueUrl: idea.githubIssueUrl ?? "",
   assignee: idea.assignee ?? "",
+  priority: idea.priority ?? "",
+  dueAt: toDateTimeInput(idea.dueAt),
+  closesAt: toDateTimeInput(idea.closesAt),
   status: idea.status,
 });
 
-export const taskDraftToIdeaPayload = (draft: TaskDraft) => ({
+/** Only the dates that differ from what the form was opened with: a date field holds
+ * minutes and no offset, so sending back an untouched date could move it. */
+const changedDates = (draft: TaskDraft, opened?: TaskDraft | null) => ({
+  ...(draft.dueAt === opened?.dueAt
+    ? {}
+    : { dueAt: fromDateTimeInput(draft.dueAt) }),
+  ...(draft.closesAt === opened?.closesAt
+    ? {}
+    : { closesAt: fromDateTimeInput(draft.closesAt) }),
+});
+
+/** The draft as the API takes it; `opened` is the draft an existing task started from. */
+export const taskDraftToIdeaPayload = (
+  draft: TaskDraft,
+  opened?: TaskDraft | null,
+) => ({
   title: draft.title,
   summary: "",
   details: draft.description,
@@ -58,4 +84,6 @@ export const taskDraftToIdeaPayload = (draft: TaskDraft) => ({
   repositoryRemoteUrl: draft.repositoryRemoteUrl,
   githubIssueUrl: draft.githubIssueUrl.trim(),
   assignee: draft.assignee,
+  priority: draft.priority,
+  ...changedDates(draft, opened),
 });
