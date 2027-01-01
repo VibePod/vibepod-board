@@ -62,6 +62,7 @@ from vibepod_board.services.references import (
     require_idea_ref,
     resolve_project_id,
 )
+from vibepod_board.services.workflow import ALWAYS_ON_BOARD, is_simple
 from vibepod_board.tables import (
     BoardCardRow,
     DocumentRow,
@@ -148,15 +149,20 @@ def create_idea(
 ) -> Idea:
     assert_title(title, "Idea")
     resolved_project_id = _project_for_create(session, access, project_id)
+    # The number comes with the project's lock, so a switch of its workflow is either over
+    # by now or waits for this task.
+    task_number = next_task_number(session, resolved_project_id)
+    simple = is_simple(session, resolved_project_id)
     timestamp = now()
     idea = IdeaRow(
         id=new_id(),
         project_id=resolved_project_id,
-        task_number=next_task_number(session, resolved_project_id),
+        task_number=task_number,
         title=title.strip(),
         summary=(summary or "").strip(),
         details=(details or "").strip(),
-        status=IdeaStatus.IDEA,
+        # A simple project has no refinement step.
+        status=IdeaStatus.READY if simple else IdeaStatus.IDEA,
         labels=normalize_list(labels),
         acceptance_criteria=normalize_list(acceptance_criteria),
         repository_local_path=normalize_optional_text(repository_local_path),
@@ -175,6 +181,8 @@ def create_idea(
     if depends_on:
         replace_dependencies(session, access, idea, depends_on, timestamp)
     add_activity(session, "idea.created", f"Created idea: {idea.title}", timestamp)
+    if simple:
+        ensure_card(session, idea, timestamp)
     return decorate_idea(session, idea)
 
 
@@ -312,6 +320,11 @@ def _apply_idea_update(
     refined = details is not None or acceptance_criteria is not None
     if next_status == IdeaStatus.IDEA and refined and (idea.details or idea.acceptance_criteria):
         next_status = IdeaStatus.REFINING
+    simple = is_simple(session, idea.project_id)
+    if simple and on_board is False:
+        raise Conflict(ALWAYS_ON_BOARD)
+    if simple and next_status in (IdeaStatus.IDEA, IdeaStatus.REFINING):
+        next_status = IdeaStatus.READY
     idea.status = next_status
     if next_status == IdeaStatus.DENIED:
         _end_claim_on_denial(session, idea, timestamp, actor_for(session, access))
@@ -329,9 +342,11 @@ def _apply_idea_update(
     # and branch, so it needs on_board=False.
     became_ready = next_status == IdeaStatus.READY and previous_status != IdeaStatus.READY
     joins_board = on_board is True or became_ready
+    # In a simple project a denied task is a dropped one: it leaves the board.
+    dropped = simple and next_status == IdeaStatus.DENIED and previous_status != IdeaStatus.DENIED
     if joins_board:
         ensure_card(session, idea, timestamp)
-    elif on_board is False:
+    elif on_board is False or dropped:
         _take_off_board(session, idea, timestamp, actor_for(session, access))
 
     if readiness is not None:
@@ -412,6 +427,8 @@ def set_board_availability(
         add_activity(session, "idea.ready", f"Marked idea ready: {idea.title}", timestamp)
         return decorate_idea(session, idea)
 
+    if is_simple(session, idea.project_id):
+        raise Conflict(ALWAYS_ON_BOARD)
     _take_off_board(session, idea, timestamp, actor_for(session, access))
     refined = bool(idea.details or idea.acceptance_criteria)
     idea.status = IdeaStatus.REFINING if refined else IdeaStatus.IDEA

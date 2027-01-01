@@ -25,6 +25,15 @@ class BoardColumn(StrEnum):
     DONE = "done"
 
 
+class Workflow(StrEnum):
+    """How a project works, and so which columns its board has."""
+
+    # Agents and workers: refine, plan, implement, review, open a pull request.
+    AGENTS = "agents"
+    # To do, Doing and Done, for work people do themselves.
+    SIMPLE = "simple"
+
+
 class DocumentKind(StrEnum):
     EXECUTION_PLAN = "execution_plan"
     DESIGN = "design"
@@ -102,6 +111,12 @@ class TaskEventKind(StrEnum):
 
 
 BOARD_COLUMNS: tuple[BoardColumn, ...] = tuple(BoardColumn)
+# The columns of a simple project: To do, Doing and Done.
+SIMPLE_COLUMNS: tuple[BoardColumn, ...] = (
+    BoardColumn.READY,
+    BoardColumn.IN_PROGRESS,
+    BoardColumn.DONE,
+)
 
 
 class WorkerStatus(StrEnum):

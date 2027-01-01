@@ -57,6 +57,7 @@ from vibepod_board.services.references import (
     task_keys,
 )
 from vibepod_board.services.views import View, project_cards, project_ideas
+from vibepod_board.services.workflow import assert_automated
 from vibepod_board.tables import BoardCardRow, IdeaRow, ProjectRow, TaskReviewRow
 
 DEFAULT_LEASE_SECONDS = 15 * 60
@@ -251,6 +252,7 @@ def claim_task(
 
     project_row = _lock_project(session, project_id)
     assert_project_active(session, project_id)
+    assert_automated(project_row)
     timestamp = now()
     _expire(session, timestamp, max_attempts, project_id)
     paused = project_row.automation_paused_at is not None

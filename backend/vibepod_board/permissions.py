@@ -221,6 +221,7 @@ POLICY: dict[Area, AreaPolicy] = {
         ),
         write_routes=(
             "PATCH /api/projects/{project_id}/settings",
+            "PUT /api/projects/{project_id}/workflow",
             "POST /api/projects/{project_id}/automation/pause",
             "POST /api/projects/{project_id}/automation/resume",
         ),

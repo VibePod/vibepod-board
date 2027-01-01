@@ -6,6 +6,7 @@ import {
   documentKinds,
   ideaStatuses,
   type ProjectBundle,
+  simpleColumns,
   taskPriorities,
 } from "./types.js";
 
@@ -30,6 +31,7 @@ const projectSchema = z
     key: z.string().regex(/^[A-Z]{1,3}$/),
     title: z.string().trim().min(1),
     summary: z.string(),
+    workflow: z.enum(["agents", "simple"]).optional(),
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
   })
@@ -223,6 +225,24 @@ const validateRelationships = (bundle: ProjectBundle, ctx: z.RefinementCtx) => {
       }
     });
   }
+  if (bundle.bundleVersion < 7 && bundle.project.workflow !== undefined) {
+    addIssue(
+      ctx,
+      ["project", "workflow"],
+      "The workflow of a project requires bundleVersion 7",
+    );
+  }
+  if (bundle.project.workflow === "simple") {
+    bundle.boardCards.forEach((card, index) => {
+      if (!simpleColumns.some((column) => column === card.column)) {
+        addIssue(
+          ctx,
+          ["boardCards", index, "column"],
+          `Board card is in a column a simple project does not have: ${card.id}`,
+        );
+      }
+    });
+  }
   if (bundle.bundleVersion < 6) {
     const dated =
       bundle.ideas.some((idea) =>
@@ -384,6 +404,7 @@ export const projectBundleSchema = z
       z.literal(4),
       z.literal(5),
       z.literal(6),
+      z.literal(7),
     ]),
     exportedAt: timestampSchema,
     project: projectSchema,

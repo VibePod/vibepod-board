@@ -28,7 +28,7 @@ from vibepod_board.github import (
     repository_from_remote,
 )
 from vibepod_board.schemas import ApiModel, Idea, now
-from vibepod_board.services.board import sync_card_from_idea
+from vibepod_board.services.board import ensure_card, sync_card_from_idea
 from vibepod_board.services.common import (
     add_activity,
     assert_project_active,
@@ -41,6 +41,7 @@ from vibepod_board.services.github_link import apply_remote
 from vibepod_board.services.ideas import next_task_number
 from vibepod_board.services.projects import archived_project_ids, resolve_project_id_for_create
 from vibepod_board.services.references import require_idea_ref, resolve_idea_id, resolve_project_id
+from vibepod_board.services.workflow import is_simple
 from vibepod_board.tables import IdeaRow
 
 STALE_MESSAGE = "Issue changed on GitHub since the last sync — pull first"
@@ -205,8 +206,14 @@ def upsert_issue(
         updated_at=timestamp,
     )
     apply_remote(idea, issue, timestamp)
-    if idea.details:
+    simple = is_simple(session, resolved_project_id)
+    if simple:
+        idea.status = IdeaStatus.READY
+    elif idea.details:
         idea.status = IdeaStatus.REFINING
     session.add(idea)
+    if simple:
+        session.flush()
+        ensure_card(session, idea, timestamp)
     item = _finish(session, idea, timestamp, f"Imported GitHub issue {issue.ref}: {idea.title}")
     return UpsertResult(item=item, created=True, unchanged=False)

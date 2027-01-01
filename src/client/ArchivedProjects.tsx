@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import type {
-  BoardColumn,
   BoardColumns,
   Idea,
   PlanDocument,
@@ -43,16 +42,8 @@ import {
 } from "./archivedProjects.js";
 import { MarkdownText } from "./Markdown.js";
 import { formatNavigationPath, type NavigationState } from "./navigation.js";
+import { columnLabel } from "./projectWorkflow.js";
 import { formatTaskId } from "./taskIdentity.js";
-
-const columnLabels: Record<BoardColumn, string> = {
-  ready: "Ready",
-  planned: "Planned",
-  in_progress: "In Progress",
-  review: "Review",
-  pr_ready: "PR ready",
-  done: "Done",
-};
 
 const formatArchivedAt = (value: string | null | undefined) =>
   value
@@ -434,7 +425,7 @@ const ArchivedProject = ({
                 {nonEmptyColumns(data.columns).map(({ column, cards }) => (
                   <Paper key={column} withBorder radius="md" p="sm">
                     <Text fw={700} size="sm" mb="xs">
-                      {columnLabels[column]} ({cards.length})
+                      {columnLabel(project, column)} ({cards.length})
                     </Text>
                     <Stack gap={6}>
                       {cards.map((card) => {

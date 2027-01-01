@@ -75,6 +75,8 @@ class ProjectRow(SQLModel, table=True):
     last_task_number: int = Field(
         default=0, sa_column=Column(Integer, nullable=False, server_default=text("0"))
     )
+    # `agents`, or `simple` for a board with To do, Doing and Done.
+    workflow: str = _text("agents")
     # Set while automation is paused: claims are refused and workers are told to pause.
     automation_paused_at: datetime | None = _timestamp(nullable=True)
     automation_paused_reason: str | None = _text()

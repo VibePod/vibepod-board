@@ -78,6 +78,7 @@ Opening and reading pull requests uses the same `GITHUB_TOKEN` as issue sync (se
 - `POST /api/projects/:id/archive`
 - `POST /api/projects/:id/restore`
 - `PATCH /api/projects/:id/settings`
+- `PUT /api/projects/:id/workflow`
 - `GET /api/projects/:id/export`
 - `POST /api/projects/import`
 - `GET /api/ideas`
@@ -659,6 +660,17 @@ such as a Claude and a Codex one, can review the same task at once.
   their reviewer, `headSha`, verdict and feedback, and its approvals for the current head
   commit. The history records `review_started`, `approved`, `rework_requested` and
   `review_ended` events with the reviewer and the commit.
+
+## Simple Projects
+
+A project has one of two workflows, chosen when it is created or later in its dialog.
+
+- **Agents** is the full flow: a task is refined, marked ready, planned, implemented by a worker, reviewed and turned into a pull request. The board has Ready, Planned, In progress, Review, PR ready and Done.
+- **Simple** is for work people do themselves. The board has To do, Doing and Done. A new task is on the board at once, without refinement, and workers can't register or claim in the project.
+
+Over REST and MCP the columns of a simple project are `ready`, `in_progress` and `done`; moving a card to another one is refused (`409`). Every task is on the board until it is dropped, which is the status `denied`.
+
+`PUT /api/projects/:id/workflow` with `{"workflow": "simple"}`, or `update_project_settings` with `workflow`, switches a project. Going simple moves planned cards to To do and those in Review or PR ready to Doing, clears what automation left on them, and puts every open task on the board. It is refused while workers are connected or tasks are claimed or under review. Going back to agents moves nothing.
 
 ## Priority and Dates
 

@@ -2,6 +2,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from vibepod_board.access import AccessContext, AdminAccess, assert_can_access_project
+from vibepod_board.enums import Workflow
 from vibepod_board.errors import Conflict
 from vibepod_board.schemas import Project, ProjectListItem, now
 from vibepod_board.services.common import (
@@ -87,6 +88,7 @@ def create_project(
     summary: str | None = None,
     required_approvals: int | None = None,
     max_review_rounds: int | None = None,
+    workflow: Workflow = Workflow.AGENTS,
 ) -> Project:
     assert_title(title, "Project")
     key = normalize_project_key(key)
@@ -98,6 +100,7 @@ def create_project(
         key=key,
         title=title.strip(),
         summary=(summary or "").strip(),
+        workflow=workflow,
         created_at=timestamp,
         updated_at=timestamp,
     )

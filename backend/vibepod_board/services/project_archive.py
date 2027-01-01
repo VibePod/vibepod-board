@@ -39,9 +39,9 @@ def _locked(session: Session, access: AccessContext, project: str) -> ProjectRow
     ).one()
 
 
-def _busy(session: Session, row: ProjectRow, timing: WorkerTiming) -> str | None:
-    """What keeps the project from being archived: connected workers and tasks that are
-    claimed or under review, by name."""
+def busy_reason(session: Session, row: ProjectRow, timing: WorkerTiming) -> str | None:
+    """What keeps the project from being archived or losing its automation: connected workers
+    and tasks that are claimed or under review, by name."""
     timestamp = now()
     workers = session.exec(
         select(WorkerRow.name)
@@ -87,7 +87,7 @@ def archive_project(
     row = _locked(session, access, project)
     if row.archived_at is not None:
         raise Conflict(f"Project {row.key} is already archived")
-    busy = _busy(session, row, timing or WorkerTiming())
+    busy = busy_reason(session, row, timing or WorkerTiming())
     if busy:
         raise Conflict(f"Project {row.key} cannot be archived while {busy}; stop them first")
     timestamp = now()

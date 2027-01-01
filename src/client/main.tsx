@@ -103,6 +103,7 @@ import {
   type PlanDocument,
   type Project,
   type ProjectBundle,
+  type ProjectWorkflow,
   type ReadinessEvent,
   type RemovedWorkersResponse,
   type Worker,
@@ -184,6 +185,12 @@ import {
   projectBundlePreview,
   projectExportFileName,
 } from "./projectTransfer.js";
+import {
+  columnLabel,
+  columnsOf,
+  isSimpleProject,
+  statusOptions,
+} from "./projectWorkflow.js";
 import { githubRepositoryLink } from "./repositoryUtils.js";
 import { Sidebar } from "./Sidebar.js";
 import { TaskDateBadges, TaskDateFields } from "./TaskDates.js";
@@ -278,6 +285,7 @@ type ProjectDraft = {
   key: string;
   title: string;
   summary: string;
+  workflow: ProjectWorkflow;
   requiredApprovals: number;
   maxReviewRounds: number;
 };
@@ -350,19 +358,11 @@ const emptyColumns: BoardColumns = {
   done: [],
 };
 
-const columnLabels: Record<BoardColumn, string> = {
-  ready: "Ready",
-  planned: "Planned",
-  in_progress: "In Progress",
-  review: "Review",
-  pr_ready: "PR ready",
-  done: "Done",
-};
-
 const emptyProjectDraft = (): ProjectDraft => ({
   key: "",
   title: "",
   summary: "",
+  workflow: "agents",
   requiredApprovals: 1,
   maxReviewRounds: 3,
 });
@@ -1045,11 +1045,17 @@ const App = () => {
   const [pickedBoardColumns, setPickedBoardColumns] = useState<
     Record<string, BoardColumn>
   >({});
-  const shownBoardColumn: BoardColumn | null = selectedProject
+  const projectBoardColumns = columnsOf(selectedProject);
+  const pickedBoardColumn = selectedProject
     ? (pickedBoardColumns[selectedProject.id] ??
-      readBoardColumn(selectedProject.id) ??
-      defaultBoardColumn(projectColumns))
+      readBoardColumn(selectedProject.id))
     : null;
+  // A column picked before the project became a simple one may be gone.
+  const shownBoardColumn: BoardColumn | null = !selectedProject
+    ? null
+    : pickedBoardColumn && projectBoardColumns.includes(pickedBoardColumn)
+      ? pickedBoardColumn
+      : defaultBoardColumn(projectColumns);
   // The default is settled once the board has loaded, so a card moving out of the
   // shown column (by hand or by a worker) does not switch the column under the user.
   useEffect(() => {
@@ -1074,8 +1080,8 @@ const App = () => {
     }));
   };
   const shownColumns = isPhoneBoard
-    ? boardColumns.filter((column) => column === shownBoardColumn)
-    : boardColumns;
+    ? projectBoardColumns.filter((column) => column === shownBoardColumn)
+    : projectBoardColumns;
   const workerByTask = useMemo(() => workingWorkersByTask(workers), [workers]);
   const projectDocuments = selectedProject
     ? state.documents.filter(
@@ -1410,6 +1416,7 @@ const App = () => {
         key: project.key,
         title: project.title,
         summary: project.summary,
+        workflow: project.workflow ?? "agents",
         requiredApprovals: project.requiredApprovals ?? 1,
         maxReviewRounds: project.maxReviewRounds ?? 3,
       },
@@ -1440,10 +1447,22 @@ const App = () => {
       if (projectModal.mode === "create") {
         await api<{ item: Project }>("/api/projects", {
           method: "POST",
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            workflow: projectModal.draft.workflow,
+          }),
         });
       } else if (projectModal.draft.id) {
-        await api(`/api/projects/${projectModal.draft.id}`, {
+        const { id, workflow } = projectModal.draft;
+        // First, because it can be refused, and then nothing else should have changed.
+        const before = state.projects.find((project) => project.id === id);
+        if (workflow !== (before?.workflow ?? "agents")) {
+          await api(`/api/projects/${id}/workflow`, {
+            method: "PUT",
+            body: JSON.stringify({ workflow }),
+          });
+        }
+        await api(`/api/projects/${id}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
@@ -1620,6 +1639,12 @@ const App = () => {
     }
   };
 
+  /** A new task of the open project; in a simple one it is on the board from the start. */
+  const blankTaskDraft = (): TaskDraft => ({
+    ...emptyTaskDraft(),
+    status: isSimpleProject(selectedProject) ? "ready" : "idea",
+  });
+
   const openCreateTask = () => {
     if (!selectedProject) {
       returnToProjects();
@@ -1629,7 +1654,7 @@ const App = () => {
     setCriteriaMode("edit");
     setTaskModal({
       mode: "create",
-      draft: emptyTaskDraft(),
+      draft: blankTaskDraft(),
       originalDraft: null,
       isFullscreen: false,
     });
@@ -1691,7 +1716,7 @@ const App = () => {
     // "Add Task" dialog does not count as discarding work.
     const baseline =
       taskModal.mode === "create"
-        ? emptyTaskDraft()
+        ? blankTaskDraft()
         : (taskModal.originalDraft ?? null);
     if (!baseline) return false;
     const draft = taskModal.draft;
@@ -2501,18 +2526,20 @@ const App = () => {
                 Add Note
               </Button>
             )}
-            {activeView !== "projects" && selectedProject && (
-              <WorkersIndicator
-                workers={workers}
-                automation={automation ?? null}
-                onOpenTask={openTaskById}
-                onStop={stopWorker}
-                onRemove={removeWorker}
-                onRemoveOffline={removeOfflineWorkers}
-                onPause={pauseAutomation}
-                onResume={resumeAutomation}
-              />
-            )}
+            {activeView !== "projects" &&
+              selectedProject &&
+              !isSimpleProject(selectedProject) && (
+                <WorkersIndicator
+                  workers={workers}
+                  automation={automation ?? null}
+                  onOpenTask={openTaskById}
+                  onStop={stopWorker}
+                  onRemove={removeWorker}
+                  onRemoveOffline={removeOfflineWorkers}
+                  onPause={pauseAutomation}
+                  onResume={resumeAutomation}
+                />
+              )}
             <ActionIcon
               variant="light"
               color="gray"
@@ -3002,25 +3029,32 @@ const App = () => {
                             </Badge>
                           )}
                         </Box>
-                        {statusBadge(taskCard.status, "sm")}
+                        {stateBadge(
+                          selectedProject,
+                          taskCard.status,
+                          linkedCard,
+                          "sm",
+                        )}
                       </Group>
                     </Box>
-                    <Box
-                      className="task-ready-control"
-                      onClick={(event) => event.stopPropagation()}
-                      onPointerDown={(event) => event.stopPropagation()}
-                    >
-                      <Checkbox
-                        label="Ready"
-                        checked={taskCard.isReady}
-                        onChange={(event) =>
-                          void setBoardAvailability(
-                            idea,
-                            event.currentTarget.checked,
-                          )
-                        }
-                      />
-                    </Box>
+                    {!isSimpleProject(selectedProject) && (
+                      <Box
+                        className="task-ready-control"
+                        onClick={(event) => event.stopPropagation()}
+                        onPointerDown={(event) => event.stopPropagation()}
+                      >
+                        <Checkbox
+                          label="Ready"
+                          checked={taskCard.isReady}
+                          onChange={(event) =>
+                            void setBoardAvailability(
+                              idea,
+                              event.currentTarget.checked,
+                            )
+                          }
+                        />
+                      </Box>
+                    )}
                   </Card>
                 );
               })}
@@ -3078,9 +3112,9 @@ const App = () => {
                   onChange={(event) =>
                     pickBoardColumn(event.currentTarget.value as BoardColumn)
                   }
-                  data={boardColumns.map((column) => ({
+                  data={projectBoardColumns.map((column) => ({
                     value: column,
-                    label: `${columnLabels[column]} (${visibleProjectColumns[column]?.length ?? 0})`,
+                    label: `${columnLabel(selectedProject, column)} (${visibleProjectColumns[column]?.length ?? 0})`,
                   }))}
                 />
               </Paper>
@@ -3115,10 +3149,11 @@ const App = () => {
                 >
                   <Group className="column-head" justify="space-between" p="sm">
                     <Title className="column-title" order={4}>
-                      {columnLabels[column]}
+                      {columnLabel(selectedProject, column)}
                     </Title>
                     <Group gap={6} wrap="nowrap">
                       {column === "ready" &&
+                        !isSimpleProject(selectedProject) &&
                         (projectColumns.ready?.length ?? 0) > 0 && (
                           <ActionIcon
                             variant="subtle"
@@ -3239,7 +3274,7 @@ const App = () => {
                                     }
                                   >
                                     <Menu.Label>Move to…</Menu.Label>
-                                    {boardColumns
+                                    {projectBoardColumns
                                       .filter((target) => target !== column)
                                       .map((target) => (
                                         <Menu.Item
@@ -3265,7 +3300,7 @@ const App = () => {
                                             );
                                           }}
                                         >
-                                          {columnLabels[target]}
+                                          {columnLabel(selectedProject, target)}
                                         </Menu.Item>
                                       ))}
                                   </Menu.Dropdown>
@@ -3588,28 +3623,31 @@ const App = () => {
                                     Request changes
                                   </Button>
                                 )}
-                                {column === "ready" && (
-                                  <Button
-                                    type="button"
-                                    variant="subtle"
-                                    color="blue"
-                                    size="compact-xs"
-                                    mr="auto"
-                                    leftSection={<Send size={12} aria-hidden />}
-                                    aria-label={`Plan ${card.title}`}
-                                    disabled={planningCardIds.has(card.id)}
-                                    loading={planningCardIds.has(card.id)}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      void planCard(card);
-                                    }}
-                                    onKeyDown={(event) =>
-                                      event.stopPropagation()
-                                    }
-                                  >
-                                    Plan
-                                  </Button>
-                                )}
+                                {column === "ready" &&
+                                  !isSimpleProject(selectedProject) && (
+                                    <Button
+                                      type="button"
+                                      variant="subtle"
+                                      color="blue"
+                                      size="compact-xs"
+                                      mr="auto"
+                                      leftSection={
+                                        <Send size={12} aria-hidden />
+                                      }
+                                      aria-label={`Plan ${card.title}`}
+                                      disabled={planningCardIds.has(card.id)}
+                                      loading={planningCardIds.has(card.id)}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        void planCard(card);
+                                      }}
+                                      onKeyDown={(event) =>
+                                        event.stopPropagation()
+                                      }
+                                    >
+                                      Plan
+                                    </Button>
+                                  )}
                                 {column === "done" && (
                                   <Button
                                     type="button"
@@ -3869,36 +3907,58 @@ const App = () => {
                 }
                 rows={4}
               />
-              <Group grow align="flex-start">
-                <NumberInput
-                  label="Required approvals"
-                  description="Reviewers that must approve a commit before PR ready"
-                  value={projectModal.draft.requiredApprovals}
-                  onChange={(value) =>
-                    updateProjectDraft({
-                      requiredApprovals: typeof value === "number" ? value : 1,
-                    })
-                  }
-                  min={1}
-                  max={5}
-                  allowDecimal={false}
-                  clampBehavior="strict"
-                />
-                <NumberInput
-                  label="Review rounds"
-                  description="Rework verdicts in a row before a task is blocked"
-                  value={projectModal.draft.maxReviewRounds}
-                  onChange={(value) =>
-                    updateProjectDraft({
-                      maxReviewRounds: typeof value === "number" ? value : 3,
-                    })
-                  }
-                  min={1}
-                  max={10}
-                  allowDecimal={false}
-                  clampBehavior="strict"
-                />
-              </Group>
+              <Select
+                label="Workflow"
+                description={
+                  projectModal.draft.workflow === "simple"
+                    ? "To do, Doing and Done. New tasks are on the board at once, and workers stay out."
+                    : "Ready, Planned, In progress, Review, PR ready and Done, for work that agents do."
+                }
+                value={projectModal.draft.workflow}
+                onChange={(value) =>
+                  updateProjectDraft({
+                    workflow: (value ?? "agents") as ProjectWorkflow,
+                  })
+                }
+                data={[
+                  { value: "agents", label: "Agents" },
+                  { value: "simple", label: "Simple" },
+                ]}
+                allowDeselect={false}
+              />
+              {projectModal.draft.workflow === "agents" && (
+                <Group grow align="flex-start">
+                  <NumberInput
+                    label="Required approvals"
+                    description="Reviewers that must approve a commit before PR ready"
+                    value={projectModal.draft.requiredApprovals}
+                    onChange={(value) =>
+                      updateProjectDraft({
+                        requiredApprovals:
+                          typeof value === "number" ? value : 1,
+                      })
+                    }
+                    min={1}
+                    max={5}
+                    allowDecimal={false}
+                    clampBehavior="strict"
+                  />
+                  <NumberInput
+                    label="Review rounds"
+                    description="Rework verdicts in a row before a task is blocked"
+                    value={projectModal.draft.maxReviewRounds}
+                    onChange={(value) =>
+                      updateProjectDraft({
+                        maxReviewRounds: typeof value === "number" ? value : 3,
+                      })
+                    }
+                    min={1}
+                    max={10}
+                    allowDecimal={false}
+                    clampBehavior="strict"
+                  />
+                </Group>
+              )}
               <Group justify="flex-end">
                 {projectModal.mode === "edit" && (
                   <Button
@@ -3949,7 +4009,7 @@ const App = () => {
               </Badge>
               <Group align="flex-start" justify="space-between" gap="md">
                 <Title order={2}>{taskOverview.title}</Title>
-                {statusBadge(taskOverview.status)}
+                {stateBadge(taskViewProject, taskOverview.status, taskViewCard)}
               </Group>
               <TaskDateBadges
                 priority={taskViewIdea.priority}
@@ -3979,16 +4039,19 @@ const App = () => {
               )}
             </Stack>
 
-            {taskViewCard && !isTaskViewArchived && (
-              <PullRequestPanel
-                key={taskViewCard.id}
-                card={taskViewCard}
-                enabled={githubStatus?.enabled ?? false}
-                onChange={async () => {
-                  await loadState();
-                }}
-              />
-            )}
+            {taskViewCard &&
+              !isTaskViewArchived &&
+              (!isSimpleProject(taskViewProject) ||
+                hasPullRequest(taskViewCard)) && (
+                <PullRequestPanel
+                  key={taskViewCard.id}
+                  card={taskViewCard}
+                  enabled={githubStatus?.enabled ?? false}
+                  onChange={async () => {
+                    await loadState();
+                  }}
+                />
+              )}
 
             {taskViewCard?.question && (
               <Alert
@@ -4132,7 +4195,7 @@ const App = () => {
               </Paper>
             )}
             {taskViewCard &&
-              (!isTaskViewArchived ||
+              ((!isTaskViewArchived && !isSimpleProject(taskViewProject)) ||
                 taskViewCard.suggestedPrTitle ||
                 taskViewCard.suggestedPrBody) && (
                 <SuggestedPullRequest
@@ -4194,13 +4257,15 @@ const App = () => {
 
             {/* A runner reports after moving the card, so what the workers do reloads too,
                 and so does every board load. */}
-            <TaskReviews
-              cardId={taskViewCard?.id ?? taskViewIdea.id}
-              reloadKey={`${taskViewCard?.updatedAt}|${loadCount}`}
-              onChanged={async () => {
-                await loadState();
-              }}
-            />
+            {!isSimpleProject(taskViewProject) && (
+              <TaskReviews
+                cardId={taskViewCard?.id ?? taskViewIdea.id}
+                reloadKey={`${taskViewCard?.updatedAt}|${loadCount}`}
+                onChanged={async () => {
+                  await loadState();
+                }}
+              />
+            )}
             <TaskRuns
               ideaId={taskViewIdea.id}
               reloadKey={`${taskViewCard?.updatedAt}|${workerActivitySignature(workers)}|${loadCount}`}
@@ -4283,22 +4348,23 @@ const App = () => {
                     Request changes
                   </Button>
                 )}
-                {taskViewCard?.column === "ready" && (
-                  <Button
-                    type="button"
-                    variant="light"
-                    leftSection={<Send size={16} aria-hidden />}
-                    aria-label={`Plan ${taskViewCard.title}`}
-                    disabled={planningCardIds.has(taskViewCard.id)}
-                    onClick={() => {
-                      // The notice and a conflict show on the board.
-                      setTaskViewModal(null);
-                      void planCard(taskViewCard);
-                    }}
-                  >
-                    Plan
-                  </Button>
-                )}
+                {taskViewCard?.column === "ready" &&
+                  !isSimpleProject(taskViewProject) && (
+                    <Button
+                      type="button"
+                      variant="light"
+                      leftSection={<Send size={16} aria-hidden />}
+                      aria-label={`Plan ${taskViewCard.title}`}
+                      disabled={planningCardIds.has(taskViewCard.id)}
+                      onClick={() => {
+                        // The notice and a conflict show on the board.
+                        setTaskViewModal(null);
+                        void planCard(taskViewCard);
+                      }}
+                    >
+                      Plan
+                    </Button>
+                  )}
                 <Button
                   type="button"
                   variant="light"
@@ -4515,10 +4581,8 @@ const App = () => {
                   onChange={(value) =>
                     updateTaskDraft({ status: (value ?? "idea") as IdeaStatus })
                   }
-                  data={ideaStatuses.map((status) => ({
-                    value: status,
-                    label: status,
-                  }))}
+                  data={statusOptions(selectedProject, ideaStatuses)}
+                  allowDeselect={false}
                 />
                 <TagsInput
                   label="Labels"
@@ -5198,6 +5262,21 @@ const statusBadge = (status: IdeaStatus, size: "sm" | "md" = "md") => (
     {status}
   </Badge>
 );
+
+/** How far a task is: its column in a simple project, which knows no refinement. */
+const stateBadge = (
+  project: Project | null | undefined,
+  status: IdeaStatus,
+  card: BoardCard | null | undefined,
+  size: "sm" | "md" = "md",
+) =>
+  isSimpleProject(project) && card ? (
+    <Badge variant="light" color="gray" size={size}>
+      {columnLabel(project, card.column)}
+    </Badge>
+  ) : (
+    statusBadge(status, size)
+  );
 
 const labelBadges = (labels: string[], size: "xs" | "sm" = "sm"): ReactNode =>
   labels.length > 0 ? (

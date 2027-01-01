@@ -52,6 +52,7 @@ from vibepod_board.services.references import (
     task_keys,
 )
 from vibepod_board.services.reviews import renew_reviews_of
+from vibepod_board.services.workflow import assert_automated
 from vibepod_board.tables import (
     BoardCardRow,
     IdeaRow,
@@ -208,6 +209,7 @@ def register_worker(
         select(ProjectRow).where(ProjectRow.id == project_id).with_for_update()
     ).one()
     assert_project_active(session, project_id)
+    assert_automated(project_row)
     # Lock and refresh the current registration so concurrent heartbeats and sign-offs
     # finish before we decide whether it is live.
     current = session.exec(
