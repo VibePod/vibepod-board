@@ -85,6 +85,20 @@ def test_opening_the_board_renews_the_cookie(client: TestClient) -> None:
     assert "set-cookie" not in TestClient(client.app).get("/api/auth/me").headers
 
 
+def test_a_board_that_stays_open_keeps_its_cookie(client: TestClient, session: Session) -> None:
+    signed_in = client.post("/api/auth/login", json={"username": "admin", "password": "secret"})
+    # Not with every request, only when the recorded last use moves too.
+    assert "set-cookie" not in client.get("/api/projects").headers
+
+    _last_seen(session, 1)
+
+    assert client.get("/api/projects").headers["set-cookie"] == signed_in.headers["set-cookie"]
+    assert "set-cookie" not in client.get("/api/projects").headers
+
+    _last_seen(session, 1)
+    assert "Max-Age=0" in client.post("/api/auth/logout").headers["set-cookie"]
+
+
 def test_generates_hashable_bearer_tokens() -> None:
     token = create_raw_token()
 

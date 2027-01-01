@@ -3,11 +3,11 @@
 import hashlib
 import hmac
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import delete, update
 from sqlmodel import Session, col, select
@@ -50,6 +50,8 @@ class LoginSession:
     created_at: datetime
     # The user the session belongs to; None for the admin.
     user_id: str | None = None
+    # This request moved the recorded last use, so the browser's cookie moves with it.
+    renewed: bool = field(default=False, compare=False)
 
 
 class SessionManager:
@@ -127,14 +129,15 @@ class SessionManager:
         ).first()
         if row is None:
             return None
-        if row.last_seen_at < timestamp - SEEN_INTERVAL:
+        renewed = row.last_seen_at < timestamp - SEEN_INTERVAL
+        if renewed:
             session.execute(
                 update(LoginSessionRow)
                 .where(col(LoginSessionRow.id_hash) == row.id_hash)
                 .values(last_seen_at=timestamp)
             )
             session.commit()
-        return LoginSession(session_id, row.username, row.created_at, row.user_id)
+        return LoginSession(session_id, row.username, row.created_at, row.user_id, renewed)
 
     def logout(self, session: Session, session_id: str) -> None:
         hashes = (self._admin_hash(session_id), self._user_hash(session_id))
@@ -174,9 +177,14 @@ SessionsDep = Annotated[SessionManager, Depends(get_sessions)]
 
 
 def current_login(
-    request: Request, sessions: SessionsDep, session: SessionDep
+    request: Request, response: Response, sessions: SessionsDep, session: SessionDep
 ) -> LoginSession | None:
-    return sessions.authenticate(session, request.cookies.get(SESSION_COOKIE))
+    login = sessions.authenticate(session, request.cookies.get(SESSION_COOKIE))
+    if login is not None and login.renewed:
+        # A tab that stays open never asks who is signed in again, so any request in it
+        # keeps the cookie from running out.
+        response.headers["Set-Cookie"] = sessions.cookie(login)
+    return login
 
 
 LoginDep = Annotated[LoginSession | None, Depends(current_login)]
