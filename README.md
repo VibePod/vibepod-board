@@ -136,6 +136,12 @@ Opening and reading pull requests uses the same `GITHUB_TOKEN` as issue sync (se
 - `GET /api/documents`
 - `POST /api/documents`
 - `PATCH /api/documents/:id`
+- `GET /api/plan`
+- `GET /api/plan/period`
+- `PATCH /api/plan/settings`
+- `POST /api/plan/tasks`
+- `POST /api/plan/moves`
+- `POST /api/plan/states`
 - `GET /api/tokens`
 - `POST /api/tokens`
 - `PATCH /api/tokens/:id`
@@ -157,8 +163,8 @@ A token is mapped to projects and has a permission level in each of six areas. A
 
 | Area | `read` | `write` |
 | --- | --- | --- |
-| `tasks` | List and read tasks, their dependencies, readiness scores, history and the work order | Create, edit and delete tasks, set dependencies and readiness scores, mark a task ready |
-| `board` | List and read board cards, including archived ones | Move, edit, archive and unarchive cards, answer a worker's question, request rework, approve a review |
+| `tasks` | List and read tasks, their dependencies, readiness scores, history and the work order, and the [plan](#personal-plan) of the token's owner | Create, edit and delete tasks, set dependencies and readiness scores, mark a task ready, plan tasks |
+| `board` | List and read board cards, including archived ones | Move, edit, archive and unarchive cards, start and finish tasks in the plan, answer a worker's question, request rework, approve a review |
 | `documents` | List plans and notes | Create and edit them |
 | `github` | The sync status and a card's suggested pull request | Push and pull issues, open and link pull requests |
 | `automation` | Workers, run reports, reviews, and whether automation is paused | Register, stop and remove workers; claim, renew, hand over and release tasks; cancel a run; add run reports; submit and cancel reviews |
@@ -683,6 +689,37 @@ A task can have a priority and two dates. All three are optional.
 They are set in the task dialog, with `POST`/`PATCH /api/ideas`, or with the `create_idea` and `update_idea` MCP tools. Dates are ISO timestamps with a UTC offset, and an empty string clears a field. The task list can be sorted by either. Board cards show the values of their task.
 
 A card that reaches **Done** records when in `completedAt`, and forgets it when it leaves Done again. Work that was finished earlier can carry its own date: send `completedAt` with `PATCH /api/board/:id` or `update_board_card`. Cards that were done before the board recorded this have the time they were archived, or last changed.
+
+## Personal Plan
+
+The projects hold what there is to do. The personal plan says when you mean to do it, for tasks of all your projects in one place. It belongs to you: planning a task changes neither the task nor its card, and nobody else sees it. The admin and every user have their own.
+
+| Place | What it is for |
+| --- | --- |
+| BIG 3 | What counts now. Up to three tasks, with the numbers 1 to 3 |
+| BIG 5 | What comes next. Up to five tasks |
+| This week, Next week | A week of its own. On Sunday, next week becomes this week by itself |
+| Later | Everything else that is planned |
+
+- A fourth task in BIG 3, or a sixth in BIG 5, is refused with the names of the others. Say which one goes back to this week and the new one takes its place.
+- A finished task keeps its number for the rest of the day, so 3 stays 3 when 2 is done. Its place is free at once.
+- What is still open when its week ends is **left over**, and shows since when.
+- **Coming up** lists what is due or closes within seven days or is late, **Needs you** the approved tasks without a pull request and the questions of workers, and **quick** the tasks with the label `quick`. They come from all your projects, planned or not.
+- **Steps** are the checkbox lines in a task's details, such as `- [ ] Write the intro`. The first open one is the next step.
+
+Choose a **personal project** for what belongs to no other, usually a [simple](#simple-projects) one. New tasks go there, its tasks are named by their bare number, and one that has no place yet waits in Later. Its numbers begin at 11, because 1, 2 and 3 always mean the BIG 3. It shows in no other plan, not even in the admin's.
+
+Days and weeks follow your time zone. A period has 14 days and ends on a Saturday, and a week ends on the same weekday. `PATCH /api/plan/settings` changes this: `timeZone`, `periodDays` (7, 14, 21 or 28), `periodEnd` (the last day of any one period) and `project`.
+
+| REST | MCP | Does |
+| --- | --- | --- |
+| `GET /api/plan` | `get_today` | The plan. The MCP tool is brief; `full` adds BIG 5, the weeks and Later |
+| `GET /api/plan/period?offset=-1` | `get_period` | What was finished in a period, by day |
+| `POST /api/plan/moves` | `plan_tasks` | Gives tasks their place, or takes them out with the slot `none` |
+| `POST /api/plan/states` | `set_task_state` | Starts, pauses, finishes or reopens tasks |
+| `POST /api/plan/tasks` | `add_tasks` | Adds tasks with a place, or ones that are done already |
+
+The writes take several `items` and apply all of them or none, so "2 is done, 14 is in progress" is one call. Dates may leave out the time and the offset; they are then read in your time zone. A token works on the plan of its owner, as far as its projects reach. The plan is not part of a project export; replacing a project by an import keeps the places of its tasks.
 
 ## Deleting Tasks
 

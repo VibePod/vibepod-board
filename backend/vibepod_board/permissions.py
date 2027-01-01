@@ -62,8 +62,11 @@ class AreaPolicy:
 POLICY: dict[Area, AreaPolicy] = {
     Area.TASKS: AreaPolicy(
         label="Tasks",
-        description="Tasks with their dependencies, readiness scores, history and work order.",
+        description="Tasks with their dependencies, readiness scores, history and work order, "
+        "and the personal plan of the token's owner.",
         read_tools=(
+            "get_today",
+            "get_period",
             "list_ideas",
             "get_idea",
             "list_work_order",
@@ -81,8 +84,12 @@ POLICY: dict[Area, AreaPolicy] = {
             "set_idea_dependencies",
             "mark_idea_ready",
             "set_idea_readiness",
+            "plan_tasks",
+            "add_tasks",
         ),
         read_routes=(
+            "GET /api/plan",
+            "GET /api/plan/period",
             "GET /api/ideas",
             "GET /api/ideas/{idea_id}",
             "GET /api/work-order",
@@ -100,6 +107,8 @@ POLICY: dict[Area, AreaPolicy] = {
             "POST /api/ideas/{idea_id}/dependencies",
             "DELETE /api/ideas/{idea_id}/dependencies/{depends_on_id}",
             "POST /api/ideas/{idea_id}/readiness",
+            "POST /api/plan/moves",
+            "POST /api/plan/tasks",
         ),
     ),
     Area.BOARD: AreaPolicy(
@@ -116,6 +125,7 @@ POLICY: dict[Area, AreaPolicy] = {
             "answer_task_question",
             "request_task_rework",
             "set_card_readiness",
+            "set_task_state",
         ),
         read_routes=(
             "GET /api/board",
@@ -132,6 +142,7 @@ POLICY: dict[Area, AreaPolicy] = {
             "POST /api/board/{card_id}/rework",
             "POST /api/board/{card_id}/readiness",
             "POST /api/board/{card_id}/approve",
+            "POST /api/plan/states",
         ),
     ),
     Area.DOCUMENTS: AreaPolicy(
