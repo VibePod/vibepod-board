@@ -138,6 +138,7 @@ Opening and reading pull requests uses the same `GITHUB_TOKEN` as issue sync (se
 - `PATCH /api/documents/:id`
 - `GET /api/plan`
 - `GET /api/plan/period`
+- `GET /api/plan/tasks/:task`
 - `PATCH /api/plan/settings`
 - `POST /api/plan/tasks`
 - `POST /api/plan/moves`

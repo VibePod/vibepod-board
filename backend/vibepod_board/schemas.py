@@ -685,6 +685,14 @@ class PlanPeriod(ApiModel):
     has_earlier: bool
 
 
+class PlanTaskPage(ApiModel):
+    """One task with its text and the notes linked to it."""
+
+    task: PlanTask
+    idea: Idea
+    notes: list[PlanDocument]
+
+
 class PlanChange(ApiModel):
     """What a write to the plan changed, in the order it was given, and the plan after it."""
 

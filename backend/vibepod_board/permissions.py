@@ -90,6 +90,7 @@ POLICY: dict[Area, AreaPolicy] = {
         read_routes=(
             "GET /api/plan",
             "GET /api/plan/period",
+            "GET /api/plan/tasks/{task}",
             "GET /api/ideas",
             "GET /api/ideas/{idea_id}",
             "GET /api/work-order",

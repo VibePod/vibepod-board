@@ -4,8 +4,14 @@ from vibepod_board.api.models import PlanAdds, PlanMoves, PlanSettingsUpdate, Pl
 from vibepod_board.api.responses import Item
 from vibepod_board.auth import AccessDep, MemberDep
 from vibepod_board.db import SessionDep
-from vibepod_board.schemas import PersonalPlan, PlanChange, PlanPeriod, PlanSettings
-from vibepod_board.services import plan, plan_writes, planner
+from vibepod_board.schemas import (
+    PersonalPlan,
+    PlanChange,
+    PlanPeriod,
+    PlanSettings,
+    PlanTaskPage,
+)
+from vibepod_board.services import plan, plan_task, plan_writes, planner
 
 router = APIRouter(prefix="/api/plan", tags=["plan"])
 
@@ -22,6 +28,13 @@ def get_period(session: SessionDep, access: AccessDep, offset: int = 0) -> PlanP
     """What was finished in a period, by day. `offset` is 0 for the current period and -1 for
     the one before it."""
     return plan.plan_period(session, access, offset)
+
+
+@router.get("/tasks/{task}")
+def get_task(task: str, session: SessionDep, access: AccessDep) -> PlanTaskPage:
+    """One task with its place in the plan, its details and the notes linked to it. Takes an
+    id, a key, or a number as the plan uses them."""
+    return plan_task.task_page(session, access, task)
 
 
 @router.patch("/settings")
