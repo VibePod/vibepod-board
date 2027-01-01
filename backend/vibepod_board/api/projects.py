@@ -4,7 +4,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from vibepod_board.api.deps import SettingsDep, worker_timing
-from vibepod_board.api.models import PauseRequest, ProjectCreate, ProjectSettings, ProjectUpdate
+from vibepod_board.api.models import (
+    PauseRequest,
+    ProjectCreate,
+    ProjectSettings,
+    ProjectUpdate,
+    WorkflowRequest,
+)
 from vibepod_board.api.responses import Item, Items
 from vibepod_board.auth import AccessDep, AdminDep
 from vibepod_board.bundle import ImportProjectRequest
@@ -16,7 +22,13 @@ from vibepod_board.schemas import (
     Project,
     ProjectListItem,
 )
-from vibepod_board.services import automation, project_archive, projects, transfer
+from vibepod_board.services import (
+    automation,
+    project_archive,
+    project_workflow,
+    projects,
+    transfer,
+)
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -53,6 +65,7 @@ def create_project(body: ProjectCreate, session: SessionDep, _admin: AdminDep) -
             body.summary,
             body.required_approvals,
             body.max_review_rounds,
+            body.workflow,
         )
     )
 
@@ -73,6 +86,24 @@ def update_project_settings(
     (1 to 5) and `maxReviewRounds` (1 to 10)."""
     changes = body.model_dump(exclude_unset=True, by_alias=False)
     return Item(item=projects.update_project_settings(session, access, project_id, **changes))
+
+
+@router.put("/{project_id}/workflow")
+def set_workflow(
+    project_id: str,
+    body: WorkflowRequest,
+    session: SessionDep,
+    access: AccessDep,
+    settings: SettingsDep,
+) -> Item[Project]:
+    """`agents`, or `simple` for a board with To do, Doing and Done. Going simple moves the
+    cards of the other columns and puts every open task on the board; it is refused (409)
+    while workers are connected or tasks are claimed or under review."""
+    return Item(
+        item=project_workflow.set_workflow(
+            session, access, project_id, body.workflow, worker_timing(settings)
+        )
+    )
 
 
 @router.get("/{project_id}/export")

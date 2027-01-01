@@ -44,6 +44,7 @@ from vibepod_board.services.listing import (
 )
 from vibepod_board.services.open_reviews import end_open_reviews
 from vibepod_board.services.references import require_card_ref, resolve_project_id
+from vibepod_board.services.workflow import assert_column
 from vibepod_board.tables import BoardCardRow, IdeaRow
 
 UNSET = object()
@@ -340,6 +341,7 @@ def _apply_card_update(
     assert_unchanged("Board card", expected_updated_at, card.updated_at)
     moved = column is not None and column != card.column_name
     if column is not None:
+        assert_column(session, card.project_id, BoardColumn(column))
         actor = actor_for(session, access)
         _apply_manual_move(session, card, BoardColumn(column), timestamp, actor)
         # Moving a card on from Review is the reviewer's approval; the task history keeps it.

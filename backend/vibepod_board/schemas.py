@@ -26,6 +26,7 @@ from vibepod_board.enums import (
     TaskEventKind,
     WorkerState,
     WorkerStep,
+    Workflow,
 )
 
 
@@ -61,6 +62,7 @@ class Project(ApiModel):
     key: str
     title: str
     summary: str
+    workflow: Workflow = Workflow.AGENTS
     # Approvals a task needs for its head commit to move to PR ready, and rework verdicts in
     # a row after which it is blocked for a human.
     required_approvals: int = 1

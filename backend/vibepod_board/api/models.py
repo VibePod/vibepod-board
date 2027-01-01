@@ -26,6 +26,7 @@ from vibepod_board.enums import (
     RunOutcome,
     WorkerStatus,
     WorkerStep,
+    Workflow,
 )
 from vibepod_board.schemas import ApiModel
 from vibepod_board.services.claims import MAX_LEASE_SECONDS, MIN_LEASE_SECONDS
@@ -91,6 +92,7 @@ class ProjectCreate(ProjectSettings):
     key: ProjectKey
     title: RequiredText
     summary: StrictStr = ""
+    workflow: Workflow = Workflow.AGENTS
 
 
 class ProjectUpdate(ProjectSettings):
@@ -102,6 +104,10 @@ class ProjectUpdate(ProjectSettings):
 # What a write may say about a date or a priority: a new value, or an empty string for none.
 OptionalPriority = Priority | Literal[""] | None
 OptionalTimestamp = AwareDatetime | Literal[""] | None
+
+
+class WorkflowRequest(ApiModel):
+    workflow: Workflow
 
 
 class IdeaCreate(ApiModel):

@@ -47,6 +47,7 @@ from vibepod_board.enums import (
     RunOutcome,
     WorkerStatus,
     WorkerStep,
+    Workflow,
 )
 from vibepod_board.errors import BoardError
 from vibepod_board.github import GitHubClient
@@ -62,6 +63,7 @@ from vibepod_board.services import (
     history,
     ideas,
     project_archive,
+    project_workflow,
     projects,
     pull_requests,
     readiness,
@@ -409,16 +411,21 @@ def create_mcp_server(
 
     @mcp.tool(
         title="Create Project",
-        description="Create a project container for tasks, board cards, and notes.",
+        description="Create a project container for tasks, board cards, and notes. workflow "
+        "simple gives it a board with To do (ready), Doing (in_progress) and Done, for work "
+        "people do themselves.",
     )
     def create_project(
         key: Annotated[str, Field(pattern=r"^[A-Z]{1,3}$")],
         title: Annotated[str, Field(min_length=1)],
         summary: str | None = None,
+        workflow: Workflow = Workflow.AGENTS,
     ) -> dict[str, Any]:
         def operation(session: Session, access: AccessContext) -> dict[str, Any]:
             require_admin(access)
-            return {"item": projects.create_project(session, key, title, summary)}
+            return {
+                "item": projects.create_project(session, key, title, summary, workflow=workflow)
+            }
 
         return run(operation)
 
@@ -1466,7 +1473,10 @@ def create_mcp_server(
         title="Update Project Settings",
         description="Change the review settings of a project: requiredApprovals, the approvals "
         "a task needs for its head commit to move to PR ready, and maxReviewRounds, the "
-        "rework verdicts in a row after which it is blocked for a human.",
+        "rework verdicts in a row after which it is blocked for a human. workflow switches "
+        "between agents and simple, a board with To do (ready), Doing (in_progress) and Done; "
+        "going simple moves the cards of the other columns and puts every open task on the "
+        "board, and is refused while workers are connected.",
     )
     def update_project_settings(
         projectId: Annotated[  # noqa: N803
@@ -1478,14 +1488,20 @@ def create_mcp_server(
         maxReviewRounds: Annotated[  # noqa: N803
             int | None, Field(ge=MIN_REVIEW_ROUNDS, le=MAX_REVIEW_ROUNDS)
         ] = None,
+        workflow: Workflow | None = None,
     ) -> dict[str, Any]:
-        return run(
-            lambda s, a: {
+        def operation(session: Session, access: AccessContext) -> dict[str, Any]:
+            if workflow is not None:
+                project_workflow.set_workflow(
+                    session, access, projectId, workflow, worker_timing(settings)
+                )
+            return {
                 "item": projects.update_project_settings(
-                    s, a, projectId, requiredApprovals, maxReviewRounds
+                    session, access, projectId, requiredApprovals, maxReviewRounds
                 )
             }
-        )
+
+        return run(operation)
 
     @mcp.tool(
         title="Answer Task Question",

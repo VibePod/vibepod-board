@@ -1,4 +1,4 @@
-"""Project export/import bundle (versions 1 to 6).
+"""Project export/import bundle (versions 1 to 7).
 
 Port of `src/shared/projectBundle.ts`: strict shapes (unknown fields are rejected) plus the
 relationship rules that keep a bundle self-contained. The client validates with the TS copy
@@ -21,7 +21,14 @@ from pydantic import (
     model_validator,
 )
 
-from vibepod_board.enums import BoardColumn, DocumentKind, IdeaStatus, Priority
+from vibepod_board.enums import (
+    SIMPLE_COLUMNS,
+    BoardColumn,
+    DocumentKind,
+    IdeaStatus,
+    Priority,
+    Workflow,
+)
 from vibepod_board.graph import find_cyclic_task_ids, normalize_ids
 from vibepod_board.schemas import ApiModel, Timestamp
 
@@ -56,6 +63,7 @@ class BundleProject(BundleModel):
     key: Annotated[StrictStr, Field(pattern=r"^[A-Z]{1,3}$")]
     title: Title
     summary: StrictStr
+    workflow: Workflow | None = None
     created_at: BundleTimestamp
     updated_at: BundleTimestamp
 
@@ -184,8 +192,9 @@ def _duplicates[T](values: Iterable[T]) -> list[T]:
 class ProjectBundle(BundleModel):
     # 2 adds GitHub sync state on tasks, 3 archived board cards, 4 linked pull requests on
     # board cards, 5 suggested pull requests on board cards, 6 priority and dates on tasks and
-    # completion dates on board cards; older bundles are still accepted.
-    bundle_version: Literal[1, 2, 3, 4, 5, 6]
+    # completion dates on board cards, 7 the project's workflow; older bundles are still
+    # accepted.
+    bundle_version: Literal[1, 2, 3, 4, 5, 6, 7]
     exported_at: BundleTimestamp
     project: BundleProject
     ideas: list[BundleIdea]
@@ -241,6 +250,14 @@ def relationship_issues(bundle: ProjectBundle) -> list[str]:
             for card in bundle.board_cards
             if any(getattr(card, field) is not None for field in SUGGESTED_PULL_REQUEST_FIELDS)
         ][:1]
+    if bundle.bundle_version < 7 and bundle.project.workflow is not None:
+        issues.append("The workflow of a project requires bundleVersion 7")
+    if bundle.project.workflow == Workflow.SIMPLE:
+        issues += [
+            f"Board card is in a column a simple project does not have: {card.id}"
+            for card in bundle.board_cards
+            if card.column not in SIMPLE_COLUMNS
+        ]
     if bundle.bundle_version < 6:
         dated = any(
             getattr(idea, field) is not None for idea in bundle.ideas for field in TASK_DATE_FIELDS

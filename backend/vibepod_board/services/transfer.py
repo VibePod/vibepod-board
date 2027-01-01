@@ -8,7 +8,7 @@ from sqlmodel import Session, col, select
 
 from vibepod_board.access import token_access
 from vibepod_board.bundle import BundleBoardCard, ProjectBundle, parse_project_bundle
-from vibepod_board.enums import BoardColumn
+from vibepod_board.enums import BoardColumn, Workflow
 from vibepod_board.errors import Conflict
 from vibepod_board.github import normalize_repository
 from vibepod_board.schemas import ImportProjectResult, format_timestamp, now
@@ -79,7 +79,7 @@ def export_project(session: Session, project_id: str) -> ProjectBundle:
             ideas[index] = idea.model_copy(update={"assignee": None})
     return parse_project_bundle(
         {
-            "bundleVersion": 6,
+            "bundleVersion": 7,
             "exportedAt": format_timestamp(now()),
             "project": project.model_dump(mode="json", exclude=AUTOMATION_PROJECT_FIELDS),
             "ideas": [idea.model_dump(mode="json") for idea in ideas],
@@ -268,6 +268,7 @@ def import_project(
             session.execute(delete(table).where(col(table.project_id) == destination))
         existing.title = bundle.project.title
         existing.summary = bundle.project.summary
+        existing.workflow = bundle.project.workflow or Workflow.AGENTS
         existing.created_at = bundle.project.created_at
         existing.updated_at = bundle.project.updated_at
         session.flush()
@@ -278,6 +279,7 @@ def import_project(
                 key=bundle.project.key,
                 title=bundle.project.title,
                 summary=bundle.project.summary,
+                workflow=bundle.project.workflow or Workflow.AGENTS,
                 created_at=bundle.project.created_at,
                 updated_at=bundle.project.updated_at,
             )
