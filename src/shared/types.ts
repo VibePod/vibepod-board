@@ -14,13 +14,20 @@ export type TaskPriority = (typeof taskPriorities)[number];
 
 export type IdeaStatus = (typeof ideaStatuses)[number];
 export type BoardColumn = (typeof boardColumns)[number];
+/** The columns of a simple project. */
+export const simpleColumns = ["ready", "in_progress", "done"] as const;
 export type DocumentKind = (typeof documentKinds)[number];
+
+/** `simple` is a board with To do, Doing and Done, for work people do themselves. */
+export type ProjectWorkflow = "agents" | "simple";
 
 export type Project = {
   id: string;
   key: string;
   title: string;
   summary: string;
+  /** Left out by older servers, which only know `agents`. */
+  workflow?: ProjectWorkflow;
   /** Approvals from distinct reviewers a task's head commit needs to move to PR ready. */
   requiredApprovals?: number;
   /** Rework verdicts in a row after which a task is blocked for a human. */
@@ -321,10 +328,11 @@ export type BoardData = {
 export type ProjectBundle = {
   /**
    * 2 adds GitHub sync state on tasks, 3 archived board cards, 4 linked pull
-   * requests on board cards, 5 suggested pull requests on board cards; older
-   * bundles are still accepted.
+   * requests on board cards, 5 suggested pull requests on board cards, 6
+   * priority and dates on tasks and completion dates on board cards, 7 the
+   * project's workflow; older bundles are still accepted.
    */
-  bundleVersion: 1 | 2 | 3 | 4 | 5 | 6;
+  bundleVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   exportedAt: string;
   project: Project;
   ideas: Idea[];

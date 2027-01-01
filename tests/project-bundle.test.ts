@@ -264,6 +264,28 @@ describe("project bundle validation", () => {
     );
   });
 
+  it("accepts the workflow of a project from version 7 on", () => {
+    const simple = (bundleVersion: 6 | 7, column: "ready" | "review") => {
+      const bundle = validBundle();
+      return {
+        ...bundle,
+        bundleVersion,
+        project: { ...bundle.project, workflow: "simple" },
+        boardCards: [{ ...bundle.boardCards[0], column }],
+      };
+    };
+
+    expect(parseProjectBundle(simple(7, "ready")).project.workflow).toBe(
+      "simple",
+    );
+    expect(() => parseProjectBundle(simple(6, "ready"))).toThrow(
+      "requires bundleVersion 7",
+    );
+    expect(() => parseProjectBundle(simple(7, "review"))).toThrow(
+      "a column a simple project does not have",
+    );
+  });
+
   it("accepts archived board cards in version 3 bundles only", () => {
     const archived = (bundleVersion: 1 | 2 | 3, column: "done" | "review") => {
       const bundle = validBundle();
