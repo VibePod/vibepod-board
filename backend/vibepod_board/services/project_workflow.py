@@ -40,8 +40,9 @@ def set_workflow(
 ) -> Project:
     """Changes the workflow of a project. Going simple is refused while workers are
     connected or tasks are claimed or under review. It moves the cards of the columns that go
-    away, clears what automation left on them, and puts every open task on the board. Going
-    back changes no card, since the agents workflow has every column a simple one has."""
+    away, clears what automation left on them, puts every open task on the board and takes
+    the denied ones off. Going back changes no card, since the agents workflow has every
+    column a simple one has."""
     project_id = resolve_project_id(session, project)
     assert_can_access_project(access, project_id)
     assert_project_active(session, project_id)
@@ -87,6 +88,10 @@ def _simplify(session: Session, project: ProjectRow, timestamp: datetime, actor:
         # Claims and reviews that are still on record lapsed: a live one refuses the switch.
         if idea is not None:
             end_open_reviews(session, idea.id, timestamp, "the project became a simple one", actor)
+            if idea.status == IdeaStatus.DENIED and card.archived_at is None:
+                # A dropped task is off the board of a simple project.
+                session.delete(card)
+                continue
         if card.claimed_at is not None:
             card.claimed_at = None
             card.claim_expires_at = None

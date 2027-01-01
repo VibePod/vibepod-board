@@ -149,12 +149,15 @@ def create_idea(
 ) -> Idea:
     assert_title(title, "Idea")
     resolved_project_id = _project_for_create(session, access, project_id)
+    # The number comes with the project's lock, so a switch of its workflow is either over
+    # by now or waits for this task.
+    task_number = next_task_number(session, resolved_project_id)
     simple = is_simple(session, resolved_project_id)
     timestamp = now()
     idea = IdeaRow(
         id=new_id(),
         project_id=resolved_project_id,
-        task_number=next_task_number(session, resolved_project_id),
+        task_number=task_number,
         title=title.strip(),
         summary=(summary or "").strip(),
         details=(details or "").strip(),

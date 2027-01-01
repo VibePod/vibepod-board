@@ -139,7 +139,9 @@ def test_going_simple_moves_the_cards_and_brings_every_open_task(session: Sessio
     tasks = {column: task(column, BoardColumn(column)) for column in BoardColumn}
     unrefined = task("idea")
     denied = task("denied")
-    ideas.update_idea(session, ADMIN, denied.id, status="denied")
+    denied_on_board = task("denied on the board", BoardColumn.PLANNED)
+    for dropped in (denied, denied_on_board):
+        ideas.update_idea(session, ADMIN, dropped.id, status="denied")
 
     project = project_workflow.set_workflow(session, ADMIN, "APP", Workflow.SIMPLE)
 
@@ -161,6 +163,24 @@ def test_going_simple_moves_the_cards_and_brings_every_open_task(session: Sessio
     project_workflow.set_workflow(session, ADMIN, "APP", Workflow.AGENTS)
     assert column_of(session, tasks[BoardColumn.REVIEW]) == "in_progress"
     board.move_card(session, ADMIN, tasks[BoardColumn.REVIEW].id, BoardColumn.REVIEW)
+
+
+def test_a_task_added_during_the_switch_gets_its_card(
+    session: Session, app, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    next_task_number = ideas.next_task_number
+
+    def after_the_switch(inner: Session, project_id: str) -> int:
+        # The switch has the project's lock first, so the new task waits for it here.
+        with Session(inner.get_bind()) as other:
+            project_workflow.set_workflow(other, ADMIN, project_id, Workflow.SIMPLE)
+        return next_task_number(inner, project_id)
+
+    monkeypatch.setattr(ideas, "next_task_number", after_the_switch)
+    task = ideas.create_idea(session, ADMIN, "Just in time", project_id=app.id)
+
+    assert task.status == IdeaStatus.READY
+    assert column_of(session, task) == "ready"
 
 
 def test_going_simple_waits_for_the_workers(session: Session, app) -> None:

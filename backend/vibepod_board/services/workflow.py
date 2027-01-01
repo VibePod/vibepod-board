@@ -6,10 +6,10 @@ and Done, stored as `ready`, `in_progress` and `done`. Its tasks are on the boar
 start, and workers stay out of it.
 """
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from vibepod_board.enums import BOARD_COLUMNS, SIMPLE_COLUMNS, BoardColumn, Workflow
-from vibepod_board.errors import Conflict
+from vibepod_board.errors import Conflict, NotFound
 from vibepod_board.services.common import require_project
 from vibepod_board.tables import ProjectRow
 
@@ -23,7 +23,14 @@ def columns_of(workflow: str) -> tuple[BoardColumn, ...]:
 
 
 def is_simple(session: Session, project_id: str) -> bool:
-    return require_project(session, project_id).workflow == Workflow.SIMPLE
+    """Asks the database, not the project the session may have loaded before: a write that
+    waited for the lock of a switch has to see what the switch decided."""
+    workflow = session.exec(
+        select(ProjectRow.workflow).where(ProjectRow.id == project_id)
+    ).one_or_none()
+    if workflow is None:
+        raise NotFound(f"Project not found: {project_id}")
+    return workflow == Workflow.SIMPLE
 
 
 def assert_column(session: Session, project_id: str, column: BoardColumn) -> None:
