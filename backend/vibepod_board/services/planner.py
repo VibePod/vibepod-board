@@ -98,7 +98,9 @@ def _projects(session: Session, user_id: str | None, personal: str | None) -> di
         session.exec(
             select(PlanSettingsRow.project_id).where(
                 col(PlanSettingsRow.project_id).is_not(None),
-                ~owned_by(PlanSettingsRow, user_id),
+                # The admin's row has no user, which a plain comparison would not count as
+                # somebody else's.
+                col(PlanSettingsRow.owner_user_id).is_distinct_from(user_id),
             )
         )
     ) - {personal}

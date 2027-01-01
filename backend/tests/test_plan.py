@@ -618,6 +618,22 @@ def test_a_personal_project_shows_in_the_plan_of_its_owner_only(
     assert keys(read(session, rebecca).coming_up) == ["GA-11"]
 
 
+def test_the_admins_personal_project_stays_out_of_the_plans_of_users(
+    session: Session, home, app
+) -> None:
+    user_id = add_user(session, "rebecca", home.id, app.id)
+    rebecca = user_access(user_id, "rebecca", [home.id, app.id])
+    add(session, "Dentist", due_at="2027-01-02", labels=["quick"])
+    add(session, "Shopping", state="done")
+
+    shown = read(session, rebecca)
+
+    assert keys([*shown.coming_up, *shown.quick]) == []
+    assert (shown.done_today, plan.plan_period(session, rebecca).done) == (0, 0)
+    with pytest.raises(Conflict, match="personal project of somebody else"):
+        put(session, "FR-11", "big3", rebecca)
+
+
 def test_a_task_somebody_can_no_longer_open_takes_up_no_room(
     session: Session, home, app, clock: Clock
 ) -> None:
