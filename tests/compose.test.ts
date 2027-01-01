@@ -22,4 +22,15 @@ describe("compose networking and database", () => {
     expect(compose).not.toContain("DATA_DIR: /data");
     expect(compose).not.toContain("vibepod-board-data:/data");
   });
+
+  it("backs up the database every night to a folder on the host", () => {
+    expect(compose).toContain(
+      'entrypoint: ["sh", "/usr/local/bin/backup.sh", "daily"]',
+    );
+    expect(compose).toContain(
+      "./scripts/backup.sh:/usr/local/bin/backup.sh:ro",
+    );
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the compose file contains this literal shell placeholder
+    expect(compose).toContain("${BACKUP_DIR:-./backups}:/backups");
+  });
 });

@@ -54,3 +54,25 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  # The image and the compose file as they are deployed, with a backup taken and restored.
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker network create vibepod-network
+      - run: docker compose up --build --detach --wait
+      - run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health
+      - run: docker compose exec -T backup backup.sh now
+      - run: docker compose exec -T backup backup.sh check
+      - name: Restore the backup
+        run: |
+          newest=$(docker compose exec -T backup backup.sh list | tail -n 1)
+          docker compose stop board
+          docker compose exec -T backup backup.sh restore "$newest"
+          docker compose start board
+      - run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health
+      - if: failure()
+        run: docker compose logs

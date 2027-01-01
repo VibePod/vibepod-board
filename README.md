@@ -34,6 +34,35 @@ Admins sign in through the browser UI and can create project-scoped API/MCP toke
 
 The backend applies database migrations on startup. Set `ALEMBIC_AUTO_UPGRADE=false` to run them yourself with `uv run alembic upgrade head` from `backend/`. A database created by the earlier TypeScript server is adopted in place: it is brought up to the baseline revision and stamped, without recreating any data.
 
+### Backups
+
+The `backup` service writes a dump of the database every night to `./backups` on the host. It makes the first one as soon as it starts, and one per day after that.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `BACKUP_TIME` | `03:00` | When the nightly backup runs |
+| `TZ` | `UTC` | The time zone of `BACKUP_TIME`, such as `Europe/Vienna` |
+| `BACKUP_KEEP_DAYS` | `14` | Older backups are deleted, but only after a new one succeeded |
+| `BACKUP_DIR` | `./backups` | The folder on the host |
+
+`docker compose ps` shows the service as unhealthy when the newest backup is more than a day old. The folder is on the same machine as the database, so copy it somewhere else as well. Only root can read the dumps, because they hold password and token hashes.
+
+```bash
+docker compose exec backup backup.sh now      # one more backup, such as before an update
+docker compose exec backup backup.sh list
+docker compose exec backup backup.sh check    # restores the newest one into a scratch database
+```
+
+To go back to a backup, stop the board first:
+
+```bash
+docker compose stop board
+docker compose exec backup backup.sh restore vibepod_board-2027-01-01.dump
+docker compose start board
+```
+
+A restore builds the new database next to the current one and only then swaps them, so a broken file changes nothing. The database from before is kept under another name, which the command prints. A backup from an older version is brought up to date when the board starts.
+
 The container joins the shared VibePod Docker network named `vibepod-network` by default. See [docs/integration-guide.md](docs/integration-guide.md) for MCP and VibePod container wiring.
 
 ## GitHub Issue Sync
