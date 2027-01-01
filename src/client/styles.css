@@ -396,6 +396,11 @@ body {
   color: var(--app-text);
 }
 
+/* A link to a note scrolls to it, and the top bar covers the first 64px. */
+.document {
+  scroll-margin-top: 80px;
+}
+
 .task-list-card {
   border-left: 4px solid var(--app-accent);
   display: grid;

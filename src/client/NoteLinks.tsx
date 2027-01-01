@@ -1,6 +1,6 @@
 import { Anchor, Badge, Group, Paper, Stack, Text } from "@mantine/core";
-import type { Idea, PlanDocument } from "../shared/types.js";
-import { taskLinkLabel } from "./noteLinkUtils.js";
+import type { Idea, PlanDocument, Project } from "../shared/types.js";
+import { noteAddress, taskLinkLabel } from "./noteLinkUtils.js";
 
 type LinkedNotesProps = {
   notes: PlanDocument[];
@@ -18,11 +18,14 @@ export const LinkedNotes = ({ notes, onOpen }: LinkedNotesProps) =>
         {notes.map((note) => (
           <Group key={note.id} gap="xs">
             <Anchor
-              component="button"
-              type="button"
+              href={noteAddress(note)}
               size="sm"
-              ta="left"
-              onClick={() => onOpen(note)}
+              onClick={(event) => {
+                // A click for a new tab or window is the browser's.
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                onOpen(note);
+              }}
             >
               {note.title}
             </Anchor>
@@ -37,12 +40,12 @@ export const LinkedNotes = ({ notes, onOpen }: LinkedNotesProps) =>
 
 type NoteTasksProps = {
   tasks: Idea[];
-  projectKey: string;
+  projects: Project[];
   onOpen: (ideaId: string) => void;
 };
 
 /** The tasks a note is linked to, below its text. */
-export const NoteTasks = ({ tasks, projectKey, onOpen }: NoteTasksProps) =>
+export const NoteTasks = ({ tasks, projects, onOpen }: NoteTasksProps) =>
   tasks.length === 0 ? null : (
     <Stack gap={4}>
       <Text size="sm" fw={600}>
@@ -57,7 +60,7 @@ export const NoteTasks = ({ tasks, projectKey, onOpen }: NoteTasksProps) =>
           ta="left"
           onClick={() => onOpen(task.id)}
         >
-          {taskLinkLabel(task, projectKey)}
+          {taskLinkLabel(task, projects)}
         </Anchor>
       ))}
     </Stack>

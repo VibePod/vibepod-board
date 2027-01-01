@@ -168,7 +168,12 @@ import {
   parseBoardSearch,
   parseNavigationPath,
 } from "./navigation.js";
-import { notesOfTask, taskLinkLabel, tasksOfNote } from "./noteLinkUtils.js";
+import {
+  noteInAddress,
+  notesOfTask,
+  noteTaskOptions,
+  tasksOfNote,
+} from "./noteLinkUtils.js";
 import { PasswordChangeForm } from "./PasswordChange.js";
 import {
   PlanReadyDialog,
@@ -481,8 +486,14 @@ const App = () => {
   const [descriptionMode, setDescriptionMode] =
     useState<MarkdownFieldMode>("edit");
   const [criteriaMode, setCriteriaMode] = useState<MarkdownFieldMode>("edit");
+  // The note a link led to, until it has been brought into view.
+  const [noteToShow, setNoteToShow] = useState(() =>
+    noteInAddress(window.location.hash),
+  );
   // Notes start collapsed; ids of the notes the user has expanded.
-  const [openNoteIds, setOpenNoteIds] = useState<string[]>([]);
+  const [openNoteIds, setOpenNoteIds] = useState<string[]>(() =>
+    noteToShow ? [noteToShow] : [],
+  );
   const [taskViewModal, setTaskViewModal] = useState<TaskViewModalState | null>(
     null,
   );
@@ -868,6 +879,15 @@ const App = () => {
       cancelled = true;
     };
   }, [readinessModal]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the note is there once the notes are loaded
+  useEffect(() => {
+    if (activeView !== "documents" || !noteToShow) return;
+    const note = document.getElementById(noteToShow);
+    if (!note) return;
+    note.scrollIntoView({ block: "start" });
+    setNoteToShow("");
+  }, [activeView, noteToShow, state.documents]);
 
   // Workers of the open project: their status, and the live indicator on the
   // cards they work on. When what they do changes, automation moved cards, so
@@ -1812,6 +1832,7 @@ const App = () => {
       selectedProjectId: document.projectId,
     });
     setOpenNoteIds((current) => [...new Set([...current, document.id])]);
+    setNoteToShow(document.id);
   };
 
   const updateNoteDraft = (patch: Partial<NoteDraft>) => {
@@ -3676,6 +3697,7 @@ const App = () => {
                 {projectDocuments.map((document) => (
                   <Accordion.Item
                     className="item document"
+                    id={document.id}
                     value={document.id}
                     key={document.id}
                   >
@@ -3702,7 +3724,7 @@ const App = () => {
                         />
                         <NoteTasks
                           tasks={tasksOfNote(document, state.ideas)}
-                          projectKey={selectedProject.key}
+                          projects={state.projects}
                           onOpen={openTaskById}
                         />
                         <Group gap="xs">
@@ -4715,10 +4737,12 @@ const App = () => {
                 label="Linked Tasks"
                 value={noteModal.draft.linkedIdeaIds}
                 onChange={(linkedIdeaIds) => updateNoteDraft({ linkedIdeaIds })}
-                data={projectIdeas.map((idea) => ({
-                  value: idea.id,
-                  label: taskLinkLabel(idea, selectedProject?.key ?? ""),
-                }))}
+                data={noteTaskOptions(
+                  noteModal.draft.linkedIdeaIds,
+                  projectIdeas,
+                  state.ideas,
+                  state.projects,
+                )}
                 placeholder="Search tasks"
                 limit={50}
                 searchable

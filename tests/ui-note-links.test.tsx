@@ -38,10 +38,18 @@ const idea = (taskNumber: number, title: string) => ({
   updatedAt: timestamp,
 });
 
+const otherProject = {
+  ...project,
+  id: "project-2",
+  key: "OPS",
+  title: "Operations",
+};
+
 const ideas = [
   idea(1, "Book the venue"),
   idea(2, "Order the food"),
   idea(3, "Print the badges"),
+  { ...idea(7, "Renew the domain"), projectId: "project-2" },
 ];
 
 const card = {
@@ -60,7 +68,7 @@ const card = {
   updatedAt: timestamp,
 };
 
-const note = {
+const venueNote = {
   id: "note-1",
   projectId: "project-1",
   title: "Venue",
@@ -71,6 +79,9 @@ const note = {
   createdAt: timestamp,
   updatedAt: timestamp,
 };
+
+/** The note as the board holds it; a test may link it to other tasks. */
+let note = venueNote;
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -87,7 +98,9 @@ const fakeBoard = () =>
     if (path === "/api/auth/me") {
       return jsonResponse({ authenticated: true, username: "admin" });
     }
-    if (path === "/api/projects") return jsonResponse({ items: [project] });
+    if (path === "/api/projects") {
+      return jsonResponse({ items: [project, otherProject] });
+    }
     if (path === "/api/ideas") return jsonResponse({ items: ideas });
     if (path === "/api/documents") return jsonResponse({ items: [note] });
     if (path === "/api/board") {
@@ -106,6 +119,9 @@ const fakeBoard = () =>
   });
 
 beforeEach(() => {
+  note = venueNote;
+  // jsdom has no layout to scroll.
+  Element.prototype.scrollIntoView = vi.fn();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -205,6 +221,37 @@ describe("tasks linked to a note", () => {
     ).toBeTruthy();
     expect(screen.queryByText("APP-3 Print the badges")).toBeNull();
   });
+
+  it("names a task of another project by its own key", async () => {
+    note = { ...venueNote, linkedIdeaIds: ["idea-7"] };
+    const fetchMock = await open("/projects/project-1/notes");
+    const dialog = await editNote();
+
+    expect(
+      screen.getByRole("button", {
+        name: "OPS-7 Renew the domain",
+        hidden: true,
+      }),
+    ).toBeTruthy();
+    expect(within(dialog).getByText("OPS-7 Renew the domain")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(savedLinks(fetchMock)).toEqual(["idea-7"]));
+  });
+
+  it("keeps a link to a task that is not shown to the user", async () => {
+    note = { ...venueNote, linkedIdeaIds: ["idea-1", "idea-99"] };
+    const fetchMock = await open("/projects/project-1/notes");
+    const dialog = await editNote();
+
+    expect(within(dialog).getByText("A task you can't open")).toBeTruthy();
+    expect(within(dialog).queryByText("idea-99")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(savedLinks(fetchMock)).toEqual(["idea-1", "idea-99"]),
+    );
+  });
 });
 
 describe("notes of a task", () => {
@@ -214,13 +261,37 @@ describe("notes of a task", () => {
     const dialog = await screen.findByRole("dialog");
 
     await userEvent.click(
-      await within(dialog).findByRole("button", { name: "Venue" }),
+      await within(dialog).findByRole("link", { name: "Venue" }),
     );
 
     await waitFor(() =>
       expect(window.location.pathname).toBe("/projects/project-1/notes"),
     );
     expect(await screen.findByText("The room holds 40 people.")).toBeTruthy();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a click for a new tab to the browser", async () => {
+    await open("/projects/project-1/board");
+    await userEvent.click(await screen.findByText("Book the venue"));
+    const dialog = await screen.findByRole("dialog");
+    const link = await within(dialog).findByRole("link", { name: "Venue" });
+
+    expect(link.getAttribute("href")).toBe("/projects/project-1/notes#note-1");
+    // False once something calls preventDefault, which a plain click does.
+    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+    expect(window.location.pathname).toBe("/projects/project-1/board");
+    expect(fireEvent.click(link)).toBe(false);
+  });
+
+  it("unfolds the note its address names", async () => {
+    await open("/projects/project-1/notes#note-1");
+
+    const control = await screen.findByRole("button", { name: /Venue/ });
+    expect(control.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() =>
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce(),
+    );
   });
 
   it("shows it for a task without a board card too", async () => {
@@ -231,9 +302,7 @@ describe("notes of a task", () => {
     );
     const dialog = await screen.findByRole("dialog");
 
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Venue" }),
-    );
+    await userEvent.click(within(dialog).getByRole("link", { name: "Venue" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.pathname).toBe("/projects/project-1/notes");
