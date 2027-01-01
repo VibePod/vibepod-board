@@ -169,7 +169,7 @@ import {
   parseNavigationPath,
 } from "./navigation.js";
 import {
-  noteInAddress,
+  noteAddress,
   notesOfTask,
   noteTaskOptions,
   tasksOfNote,
@@ -232,6 +232,7 @@ import {
 } from "./tokenPermissions.js";
 import { formatTokenProjectLabel } from "./tokenProjects.js";
 import { UsersDialog } from "./Users.js";
+import { useOpenNotes } from "./useOpenNotes.js";
 import { WorkerActivity, WorkersIndicator } from "./Workers.js";
 import {
   workerActivitySignature,
@@ -486,13 +487,9 @@ const App = () => {
   const [descriptionMode, setDescriptionMode] =
     useState<MarkdownFieldMode>("edit");
   const [criteriaMode, setCriteriaMode] = useState<MarkdownFieldMode>("edit");
-  // The note a link led to, until it has been brought into view.
-  const [noteToShow, setNoteToShow] = useState(() =>
-    noteInAddress(window.location.hash),
-  );
-  // Notes start collapsed; ids of the notes the user has expanded.
-  const [openNoteIds, setOpenNoteIds] = useState<string[]>(() =>
-    noteToShow ? [noteToShow] : [],
+  const { openNoteIds, setOpenNoteIds, showNote } = useOpenNotes(
+    activeView === "documents",
+    state.documents,
   );
   const [taskViewModal, setTaskViewModal] = useState<TaskViewModalState | null>(
     null,
@@ -879,15 +876,6 @@ const App = () => {
       cancelled = true;
     };
   }, [readinessModal]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the note is there once the notes are loaded
-  useEffect(() => {
-    if (activeView !== "documents" || !noteToShow) return;
-    const note = document.getElementById(noteToShow);
-    if (!note) return;
-    note.scrollIntoView({ block: "start" });
-    setNoteToShow("");
-  }, [activeView, noteToShow, state.documents]);
 
   // Workers of the open project: their status, and the live indicator on the
   // cards they work on. When what they do changes, automation moved cards, so
@@ -1825,14 +1813,15 @@ const App = () => {
   };
 
   /** Leaves the task view for the project's notes, with this one unfolded. */
-  const openNote = (document: PlanDocument) => {
+  const openNote = (note: PlanDocument) => {
     setTaskViewModal(null);
-    navigateTo({
-      activeView: "documents",
-      selectedProjectId: document.projectId,
-    });
-    setOpenNoteIds((current) => [...new Set([...current, document.id])]);
-    setNoteToShow(document.id);
+    const address = noteAddress(note);
+    if (`${currentUrl()}${window.location.hash}` !== address) {
+      // Names the note, so that it can be copied, reloaded and gone back to.
+      window.history.pushState(null, "", address);
+    }
+    navigateTo({ activeView: "documents", selectedProjectId: note.projectId });
+    showNote(note.id);
   };
 
   const updateNoteDraft = (patch: Partial<NoteDraft>) => {
@@ -1870,6 +1859,16 @@ const App = () => {
       const idea = state.ideas.find((item) => item.id === ideaId);
       if (idea) openEditTask(idea);
     }
+  };
+
+  /** A task linked to a note. One of another project opens over there, since the
+   * task dialog offers the labels and the dependencies of the open project. */
+  const openLinkedTask = (ideaId: string) => {
+    const idea = state.ideas.find((item) => item.id === ideaId);
+    if (idea && idea.projectId !== selectedProjectId) {
+      navigateTo({ activeView: "ideas", selectedProjectId: idea.projectId });
+    }
+    openTaskById(ideaId);
   };
 
   const pauseAutomation = async (reason: string) => {
@@ -3725,7 +3724,7 @@ const App = () => {
                         <NoteTasks
                           tasks={tasksOfNote(document, state.ideas)}
                           projects={state.projects}
-                          onOpen={openTaskById}
+                          onOpen={openLinkedTask}
                         />
                         <Group gap="xs">
                           <Button

@@ -50,6 +50,7 @@ const ideas = [
   idea(2, "Order the food"),
   idea(3, "Print the badges"),
   { ...idea(7, "Renew the domain"), projectId: "project-2" },
+  { ...idea(8, "Patch the router"), projectId: "project-2" },
 ];
 
 const card = {
@@ -80,7 +81,15 @@ const venueNote = {
   updatedAt: timestamp,
 };
 
-/** The note as the board holds it; a test may link it to other tasks. */
+const foodNote = {
+  ...venueNote,
+  id: "note-2",
+  title: "Food",
+  content: "Two people eat no gluten.",
+  linkedIdeaIds: ["idea-2"],
+};
+
+/** The first note as the board holds it; a test may link it to other tasks. */
 let note = venueNote;
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -102,7 +111,9 @@ const fakeBoard = () =>
       return jsonResponse({ items: [project, otherProject] });
     }
     if (path === "/api/ideas") return jsonResponse({ items: ideas });
-    if (path === "/api/documents") return jsonResponse({ items: [note] });
+    if (path === "/api/documents") {
+      return jsonResponse({ items: [note, foodNote] });
+    }
     if (path === "/api/board") {
       return jsonResponse({
         columns: {
@@ -172,14 +183,20 @@ const editNote = async () => {
   return screen.findByRole("dialog");
 };
 
-/** jsdom never opens the dropdown, so the option is clicked in the list its label names. */
-const pickTask = (dialog: HTMLElement, label: string) => {
-  const input = within(dialog).getByRole("textbox", { name: "Linked Tasks" });
-  const option = Array.from(
+/** jsdom never opens a dropdown, so its options are read from the list the label names. */
+const optionsOf = (dialog: HTMLElement, field: string) => {
+  const input = within(dialog).getByRole("textbox", { name: field });
+  return Array.from(
     document.querySelectorAll(
       `[aria-labelledby="${input.id}-label"] [role="option"]`,
     ),
-  ).find((entry) => entry.textContent === label);
+  );
+};
+
+const pickTask = (dialog: HTMLElement, label: string) => {
+  const option = optionsOf(dialog, "Linked Tasks").find(
+    (entry) => entry.textContent === label,
+  );
   if (!option) throw new Error(`the note form does not offer ${label}`);
   fireEvent.click(option);
 };
@@ -239,6 +256,25 @@ describe("tasks linked to a note", () => {
     await waitFor(() => expect(savedLinks(fetchMock)).toEqual(["idea-7"]));
   });
 
+  it("opens a task of another project over there", async () => {
+    note = { ...venueNote, linkedIdeaIds: ["idea-7"] };
+    await open("/projects/project-1/notes");
+    await userEvent.click(await screen.findByRole("button", { name: /Venue/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "OPS-7 Renew the domain" }),
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(window.location.pathname).toBe("/projects/project-2/tasks");
+    expect(
+      within(dialog).getByLabelText<HTMLInputElement>(/^Title/).value,
+    ).toBe("Renew the domain");
+    // The board refuses dependencies on tasks of another project.
+    expect(
+      optionsOf(dialog, "Depends on").map((option) => option.textContent),
+    ).toEqual(["OPS-8 · Patch the router"]);
+  });
+
   it("keeps a link to a task that is not shown to the user", async () => {
     note = { ...venueNote, linkedIdeaIds: ["idea-1", "idea-99"] };
     const fetchMock = await open("/projects/project-1/notes");
@@ -267,8 +303,15 @@ describe("notes of a task", () => {
     await waitFor(() =>
       expect(window.location.pathname).toBe("/projects/project-1/notes"),
     );
+    expect(window.location.hash).toBe("#note-1");
     expect(await screen.findByText("The room holds 40 people.")).toBeTruthy();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
+
+    // One step back is the board again.
+    window.history.back();
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/projects/project-1/board"),
+    );
   });
 
   it("leaves a click for a new tab to the browser", async () => {
@@ -292,6 +335,25 @@ describe("notes of a task", () => {
     await waitFor(() =>
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce(),
     );
+  });
+
+  it("follows the address from note to note", async () => {
+    await open("/projects/project-1/notes#note-1");
+    const isOpen = (title: RegExp) =>
+      screen.getByRole("button", { name: title }).getAttribute("aria-expanded");
+    await screen.findByRole("button", { name: /Food/ });
+    expect(isOpen(/Food/)).toBe("false");
+
+    // Another address on the same page loads nothing anew.
+    window.location.hash = "#note-2";
+    await waitFor(() => expect(isOpen(/Food/)).toBe("true"));
+
+    await userEvent.click(screen.getByRole("button", { name: /Food/ }));
+    expect(isOpen(/Food/)).toBe("false");
+    window.history.back();
+    await waitFor(() => expect(window.location.hash).toBe("#note-1"));
+    window.history.forward();
+    await waitFor(() => expect(isOpen(/Food/)).toBe("true"));
   });
 
   it("shows it for a task without a board card too", async () => {
