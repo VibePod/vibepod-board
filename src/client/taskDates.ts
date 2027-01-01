@@ -26,12 +26,16 @@ export const daysBetween = (from: Date, to: Date) =>
 const time = (at: Date) =>
   new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(at);
 
+/** Whether a date needs its year to be understood. Around New Year it does not. */
+export const isYearAway = (at: Date, now: Date) =>
+  Math.abs(daysBetween(now, at)) > 300;
+
 export const shortDate = (at: Date, now = new Date()) =>
   new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     day: "numeric",
     month: "short",
-    ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    ...(isYearAway(at, now) ? { year: "numeric" } : {}),
   }).format(at);
 
 /** How a due date reads next to a task: how late it is, else when it comes. */

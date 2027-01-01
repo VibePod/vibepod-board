@@ -618,3 +618,97 @@ export type ReviewState = {
   maxReviewRounds: number;
   items: TaskReview[];
 };
+
+/** How far a task is, as the personal plan shows it, whatever columns its project has. */
+export type TaskState = "todo" | "doing" | "done";
+
+/** Where a task is in somebody's plan. `left_over` is for a week that is over; nobody puts
+ * a task there. */
+export type PlanSlot =
+  | "big3"
+  | "big5"
+  | "this_week"
+  | "next_week"
+  | "later"
+  | "left_over";
+
+/** A checkbox line of the task's details. */
+export type TaskStep = { text: string; done: boolean };
+
+export type PlanTask = {
+  id: string;
+  key: string;
+  projectId: string;
+  title: string;
+  state: TaskState;
+  /** Left out while the task has no card. */
+  column?: BoardColumn;
+  labels: string[];
+  priority?: TaskPriority;
+  dueAt?: string;
+  closesAt?: string;
+  completedAt?: string;
+  assignee?: string;
+  /** Left out for a task that is not in the plan. */
+  slot?: PlanSlot;
+  /** Its number in BIG 3. */
+  position?: number;
+  /** The day it came to its slot, as `2027-01-01`. */
+  since: string;
+  /** Only in BIG 3. */
+  steps?: TaskStep[];
+  /** Why the task waits for a person. */
+  need?: "pull_request" | "answer";
+  question?: string;
+};
+
+/** Whole days, the last one included. */
+export type PlanSpan = { start: string; end: string };
+
+export type PlanSettings = {
+  /** Left out until it is set. */
+  timeZone?: string;
+  periodDays: number;
+  periodEnd: string;
+  /** The personal project. */
+  project?: { id: string; key: string; title: string };
+};
+
+export type PersonalPlan = {
+  settings: PlanSettings;
+  today: string;
+  period: PlanSpan;
+  week: PlanSpan;
+  followingWeek: PlanSpan;
+  doneToday: number;
+  doneInPeriod: number;
+  big3: PlanTask[];
+  freeBig3: number[];
+  hiddenBig3: number[];
+  big5: PlanTask[];
+  thisWeek: PlanTask[];
+  nextWeek: PlanTask[];
+  leftOver: PlanTask[];
+  later: PlanTask[];
+  doing: PlanTask[];
+  needsYou: PlanTask[];
+  comingUp: PlanTask[];
+  quick: PlanTask[];
+};
+
+/** One task with its text and the notes linked to it. */
+export type PlanTaskPage = {
+  task: PlanTask;
+  idea: Idea;
+  notes: PlanDocument[];
+};
+
+/** What was finished in one period. */
+export type PlanPeriod = {
+  period: PlanSpan;
+  offset: number;
+  done: number;
+  days: { date: string; items: PlanTask[] }[];
+  leftOver?: PlanTask[];
+  hasEarlier: boolean;
+};

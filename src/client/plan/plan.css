@@ -1,0 +1,1672 @@
+/* The pages of the personal plan. They take the colors of the board; what is dark here
+   stays dark in both themes. */
+
+:root,
+[data-mantine-color-scheme="light"] {
+  --plan-slate: #253c52;
+  --plan-slate-card: #33506a;
+  --plan-slate-line: #5b7992;
+  --plan-slate-text: #ffffff;
+  --plan-slate-dim: #b8d2e6;
+  --plan-hot: #ffffff;
+  --plan-hot-text: #0f1d2c;
+  --plan-hot-dim: #3d5265;
+  --plan-hot-line: #cdd9e6;
+  --plan-accent: #1d665d;
+  --plan-accent-text: #ffffff;
+  --plan-accent-soft: #c8eee5;
+  --plan-pad-line: #247f73;
+  --plan-pad-open: #e7f8f4;
+  --plan-pad-done: #2f9e8f;
+  --plan-late: #b42318;
+  --plan-toast: #0f1d2c;
+}
+
+[data-mantine-color-scheme="dark"] {
+  --plan-slate: #111a24;
+  --plan-slate-card: #1b2a38;
+  --plan-slate-line: #3d5469;
+  --plan-slate-text: #f2f6fb;
+  --plan-slate-dim: #9fb8cd;
+  --plan-hot: #e4ecf5;
+  --plan-hot-text: #0f1d2c;
+  --plan-hot-dim: #3d5265;
+  --plan-hot-line: #b6c6d6;
+  --plan-accent: #43bba8;
+  --plan-accent-text: #06201c;
+  --plan-accent-soft: #1d4b45;
+  --plan-pad-line: #43bba8;
+  --plan-pad-open: #18302f;
+  --plan-pad-done: #2f9e8f;
+  --plan-late: #ff9d8f;
+  --plan-toast: #24384b;
+}
+
+.plan-pages {
+  background: var(--app-bg);
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  line-height: 1.4;
+  min-width: 0;
+  position: relative;
+}
+
+.plan-pages.is-dark {
+  background: var(--plan-slate);
+  color: var(--plan-slate-text);
+}
+
+.plan-view {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+/* Without any weight, so that one class is enough to change it. */
+:where(.plan-pages, .plan-sheet) button {
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.plan-pages button:disabled,
+.plan-sheet button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.plan-pages button:focus-visible,
+.plan-pages a:focus-visible,
+.plan-pages input:focus-visible,
+.plan-sheet button:focus-visible {
+  outline: 3px solid #6aa5ff;
+  outline-offset: 2px;
+}
+
+.plan-pages h1,
+.plan-pages h2,
+.plan-pages p,
+.plan-pages ul,
+.plan-pages dl,
+.plan-sheet p,
+.plan-sheet dl {
+  margin: 0;
+  padding: 0;
+}
+
+.plan-pages ul {
+  list-style: none;
+}
+
+/* --- lily pads --- */
+
+.plan-pad {
+  flex-shrink: 0;
+}
+
+.plan-pad path {
+  fill: var(--plan-pad-open);
+  stroke: var(--plan-pad-line);
+  stroke-width: 1.7;
+}
+
+.plan-pad.is-doing path {
+  fill: #43bba8;
+}
+
+.plan-pad.is-done path {
+  fill: var(--plan-pad-done);
+  stroke: var(--plan-pad-done);
+}
+
+.plan-pad.is-number path {
+  fill: var(--plan-slate);
+  stroke: #69cfbc;
+  stroke-width: 1.2;
+}
+
+.plan-pad text {
+  fill: #ffffff;
+}
+
+.plan-pad.is-current path {
+  fill: #ffffff;
+  stroke: #ffffff;
+}
+
+.plan-pad.is-current text {
+  fill: #0f1d2c;
+}
+
+.is-late {
+  color: var(--plan-late);
+}
+
+/* --- the dark top --- */
+
+.plan-head {
+  background: var(--plan-slate);
+  color: var(--plan-slate-text);
+  padding: 26px 26px 20px;
+}
+
+.plan-head-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 auto;
+  max-width: 1180px;
+}
+
+.plan-head-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.plan-head h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.plan-head h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.plan-head .is-late {
+  color: #ffc2b8;
+}
+
+.plan-head-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.plan-projects,
+.plan-settings-button {
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  display: grid;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  width: 44px;
+}
+
+.plan-projects img {
+  height: 36px;
+  object-fit: contain;
+  width: 44px;
+}
+
+.period-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.period-bar > div {
+  display: flex;
+  gap: 4px;
+}
+
+.period-bar span {
+  background: var(--plan-slate-line);
+  border-radius: 3px;
+  flex: 1 1 0;
+  height: 6px;
+  opacity: 0.7;
+}
+
+.period-bar .is-gone {
+  background: #43bba8;
+  opacity: 1;
+}
+
+.period-bar .is-today {
+  background: #ffffff;
+  opacity: 1;
+}
+
+.period-bar p {
+  color: var(--plan-slate-dim);
+  font-size: 13px;
+}
+
+/* --- lists --- */
+
+.plan-content {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 1232px;
+  padding: 22px 26px 32px;
+  width: 100%;
+}
+
+.plan-columns {
+  columns: 2 420px;
+  column-gap: 24px;
+}
+
+.plan-columns > * {
+  break-inside: avoid;
+  margin-bottom: 22px;
+}
+
+.plan-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plan-section-head {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.plan-section-head h2,
+.task-side h2 {
+  color: var(--app-text-strong);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.plan-section-head span {
+  color: var(--app-dimmed);
+  font-size: 13px;
+  text-align: right;
+}
+
+.plan-list {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  color: var(--app-text);
+  overflow: hidden;
+}
+
+.plan-row {
+  align-items: stretch;
+  display: flex;
+}
+
+.plan-list li + li,
+.plan-list ul + .plan-empty {
+  border-top: 1px solid var(--app-border-muted);
+}
+
+.plan-row-check {
+  background: none;
+  border: 0;
+  display: grid;
+  flex: 0 0 48px;
+  min-height: 52px;
+  padding: 0;
+  place-items: center;
+}
+
+.plan-row-lead {
+  color: var(--plan-accent);
+  flex: 0 0 66px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 0 0 14px;
+}
+
+.plan-row-main {
+  background: none;
+  border: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  min-height: 52px;
+  min-width: 0;
+  padding: 9px 14px 9px 4px;
+  text-align: left;
+}
+
+.plan-row > .plan-row-main:first-child {
+  padding-left: 16px;
+}
+
+.plan-list .plan-row:hover {
+  background: var(--app-hover);
+}
+
+.plan-row-title {
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plan-row-meta {
+  color: var(--app-dimmed);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 2px 8px;
+}
+
+.plan-row-meta strong {
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+.plan-row-actions {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  padding-right: 10px;
+}
+
+.plan-row-actions button,
+.task-add-step button,
+.task-links button,
+.task-links a {
+  align-items: center;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 10px;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.plan-empty {
+  color: var(--app-dimmed);
+  font-size: 14px;
+}
+
+.plan-pages .plan-empty {
+  padding: 13px 16px;
+}
+
+.plan-empty .plan-more {
+  margin: -13px -16px;
+  width: calc(100% + 32px);
+}
+
+.plan-more {
+  background: none;
+  border: 0;
+  color: var(--plan-accent);
+  font-weight: 600;
+  min-height: 46px;
+  padding: 0 16px;
+  text-align: left;
+}
+
+.plan-nothing {
+  color: var(--app-dimmed);
+}
+
+.plan-loading {
+  color: var(--app-dimmed);
+  padding: 26px;
+}
+
+.is-dark .plan-loading {
+  color: var(--plan-slate-dim);
+}
+
+.plan-section.is-accent .plan-section-head h2 {
+  color: var(--plan-accent);
+}
+
+/* --- today --- */
+
+.today-big3 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.today-big3 ul {
+  display: grid;
+  gap: 4px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.today-big3 .plan-row {
+  margin-left: -12px;
+}
+
+.today-big3 .plan-row-main {
+  justify-content: flex-start;
+  padding: 10px 0;
+}
+
+.today-big3 .plan-row-check {
+  align-items: start;
+  padding-top: 9px;
+}
+
+.today-big3 .plan-row-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.today-big3 .plan-row-meta {
+  color: var(--plan-slate-dim);
+}
+
+.today-big3 .plan-row-meta strong {
+  color: var(--plan-slate-text);
+}
+
+.today-big3 .plan-pad.is-open path {
+  fill: var(--plan-slate-card);
+  stroke: #69cfbc;
+}
+
+.today-free,
+.focus-free {
+  background: none;
+  border: 1.5px dashed #69cfbc;
+  border-radius: 12px;
+  font-weight: 500;
+  min-height: 52px;
+  width: 100%;
+}
+
+/* --- plan --- */
+
+.plan-board {
+  align-items: start;
+  display: grid;
+  gap: 22px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(232px, 1fr));
+  max-width: 1640px;
+}
+
+.plan-board > .plan-setup {
+  grid-column: 1 / -1;
+}
+
+.plan-later {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.plan-later .plan-row {
+  flex-wrap: wrap;
+}
+
+.plan-later .plan-row-main {
+  flex: 1 1 140px;
+}
+
+.plan-later .plan-row-actions {
+  padding: 0 10px 8px 16px;
+}
+
+/* --- done --- */
+
+.done-period {
+  align-items: center;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  margin: 0 -10px;
+  max-width: 460px;
+}
+
+.done-period button {
+  background: none;
+  border: 0;
+  display: grid;
+  height: 44px;
+  place-items: center;
+}
+
+.done-period button:disabled {
+  opacity: 0.3;
+}
+
+.done-period div {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+
+.done-period strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.done-period span {
+  color: var(--plan-slate-dim);
+  font-size: 13px;
+  min-height: 18px;
+}
+
+.done-bars {
+  align-items: end;
+  display: flex;
+  gap: 4px;
+  height: 76px;
+  max-width: 460px;
+}
+
+.done-bars span {
+  align-items: center;
+  color: var(--plan-slate-dim);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.done-bars b {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.done-bars i {
+  background: var(--plan-slate-line);
+  border-radius: 3px;
+  width: 100%;
+}
+
+.done-bars i.is-filled {
+  background: #43bba8;
+}
+
+.done-bars .is-today {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* --- focus --- */
+
+.focus-page {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 26px;
+  margin: 0 auto;
+  max-width: 1640px;
+  padding: 38px 40px 40px;
+  width: 100%;
+}
+
+.focus-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  justify-content: space-between;
+}
+
+.focus-head h1 {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.focus-head span {
+  color: var(--plan-slate-dim);
+  font-size: 18px;
+}
+
+.focus-cards {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+}
+
+.focus-card {
+  --focus-dim: #d5e3ee;
+  background: var(--plan-slate-card);
+  border: 0;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 420px;
+  min-width: 0;
+  padding: 30px 30px 32px;
+  text-align: left;
+}
+
+.focus-card.is-hot {
+  --focus-dim: var(--plan-hot-dim);
+  background: var(--plan-hot);
+  color: var(--plan-hot-text);
+}
+
+.focus-card-head {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+}
+
+.focus-card-head .plan-pad {
+  margin: -8px 0 -8px -9px;
+}
+
+.focus-card-state {
+  color: var(--focus-dim);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  font-size: 17px;
+}
+
+.focus-card-state strong {
+  color: var(--plan-slate-text);
+  font-weight: 600;
+}
+
+.focus-card-state .is-late {
+  color: #ffc2b8;
+}
+
+.focus-card.is-hot .focus-card-state strong {
+  color: var(--plan-hot-text);
+}
+
+.focus-card.is-hot .focus-card-state .is-late {
+  color: #b42318;
+}
+
+.focus-card.is-hot .plan-pad.is-number path {
+  fill: #1d665d;
+  stroke: #1d665d;
+}
+
+.focus-title {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.focus-steps {
+  color: var(--focus-dim);
+  display: flex;
+  flex-direction: column;
+  font-size: 19px;
+  gap: 13px;
+  line-height: 1.3;
+}
+
+.focus-steps > span {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+}
+
+.focus-steps .is-done > span {
+  text-decoration: line-through;
+}
+
+.focus-steps .is-next {
+  color: var(--plan-slate-text);
+  font-weight: 600;
+}
+
+.focus-card.is-hot .focus-steps .is-next {
+  color: var(--plan-hot-text);
+}
+
+.focus-card:not(.is-hot) .plan-pad.is-open path {
+  fill: var(--plan-slate);
+  stroke: #69cfbc;
+}
+
+.focus-card:not(.is-hot) .plan-pad.is-done path {
+  fill: #69cfbc;
+  stroke: #69cfbc;
+}
+
+.focus-card.is-hot .plan-pad.is-open path {
+  fill: #e7f8f4;
+  stroke: #247f73;
+}
+
+.focus-info {
+  color: var(--focus-dim);
+  font-size: 16px;
+  margin-top: auto;
+}
+
+.focus-next {
+  color: var(--focus-dim);
+  font-size: 15px;
+  margin-top: auto;
+}
+
+.focus-next strong {
+  color: #9adfd1;
+  font-weight: 600;
+}
+
+.focus-card.is-hot .focus-next strong {
+  color: #1d665d;
+}
+
+.focus-progress {
+  display: flex;
+  gap: 6px;
+}
+
+.focus-info + .focus-progress {
+  margin-top: -12px;
+}
+
+.focus-progress span {
+  background: var(--plan-slate-line);
+  border-radius: 5px;
+  flex: 1 1 0;
+  height: 9px;
+}
+
+.focus-card.is-hot .focus-progress span {
+  background: var(--plan-hot-line);
+}
+
+.focus-progress .is-done,
+.focus-card.is-hot .focus-progress .is-done {
+  background: #69cfbc;
+}
+
+.focus-card.is-hot .focus-progress .is-done {
+  background: #2f9e8f;
+}
+
+.focus-free {
+  border-radius: 24px;
+  border-width: 2px;
+  font-size: 22px;
+  font-weight: 600;
+  min-height: 420px;
+  padding: 30px;
+}
+
+/* --- one task --- */
+
+.task-page {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 24px;
+  margin: 0 auto;
+  max-width: 1480px;
+  padding: 28px 40px 40px;
+  width: 100%;
+}
+
+.task-bar {
+  display: flex;
+  flex: 1 1 270px;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.task-back {
+  align-items: center;
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  font-size: 19px;
+  font-weight: 600;
+  gap: 8px;
+  margin-left: -8px;
+  min-height: 48px;
+  padding: 0 16px 0 6px;
+}
+
+.task-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task-switch button {
+  align-items: center;
+  background: var(--plan-slate-card);
+  border: 0;
+  border-radius: 16px;
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.task-switch button > span {
+  color: #c9dbe8;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-switch strong {
+  color: var(--plan-slate-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.task-switch .is-late {
+  color: #ffc2b8;
+}
+
+.task-switch .is-current {
+  background: var(--plan-hot);
+}
+
+.task-switch .is-current > span {
+  color: var(--plan-hot-dim);
+}
+
+.task-switch .is-current strong {
+  color: var(--plan-hot-text);
+}
+
+.task-switch .is-current .is-late {
+  color: #b42318;
+}
+
+.task-switch .is-current .plan-pad path {
+  fill: #1d665d;
+  stroke: #1d665d;
+}
+
+.task-switch .is-current .plan-pad text {
+  fill: #ffffff;
+}
+
+.task-sheet {
+  background: var(--app-surface);
+  border-radius: 24px;
+  box-sizing: border-box;
+  color: var(--app-text);
+  display: flex;
+  flex: 999 1 560px;
+  flex-direction: column;
+  gap: 28px;
+  min-height: 560px;
+  min-width: 0;
+  padding: 34px 38px 32px;
+}
+
+.task-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-head > div {
+  color: var(--app-dimmed);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 17px;
+  gap: 0 12px;
+}
+
+.task-head strong {
+  color: var(--plan-accent);
+  font-weight: 600;
+}
+
+.task-head h1 {
+  color: var(--app-text-strong);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+
+.task-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 44px;
+}
+
+.task-body > .plan-alert {
+  flex: 1 0 100%;
+}
+
+.task-steps {
+  display: flex;
+  flex: 3 1 330px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.task-side {
+  display: flex;
+  flex: 2 1 280px;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.task-side section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-side h2 {
+  padding: 0 4px;
+}
+
+.task-step {
+  align-items: center;
+  background: none;
+  border: 0;
+  display: flex;
+  font-size: 17px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 14px 8px 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.task-step > span {
+  flex: 1 1 auto;
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-step.is-done > span {
+  color: var(--app-dimmed);
+  text-decoration: line-through;
+}
+
+.task-step.is-next > span {
+  font-weight: 600;
+}
+
+.task-step em {
+  color: var(--plan-accent);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.task-add-step {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+}
+
+.task-steps ul + .task-add-step {
+  border-top: 1px solid var(--app-border-muted);
+}
+
+.task-add-step input {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  flex: 1 1 auto;
+  font: inherit;
+  font-size: 16px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.task-notes .plan-list {
+  overflow-wrap: anywhere;
+}
+
+.task-notes .markdown-body {
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 13px 14px;
+}
+
+.task-notes .markdown-body ul {
+  list-style: revert;
+  padding-left: 20px;
+}
+
+.task-notes .markdown-body p + p {
+  margin-top: 10px;
+}
+
+.task-notes details {
+  border-top: 1px solid var(--app-border-muted);
+}
+
+.task-notes details:first-child {
+  border-top: 0;
+}
+
+.task-notes summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px;
+}
+
+.task-criteria li {
+  padding: 11px 14px;
+}
+
+.task-facts dl,
+.plan-sheet dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-facts dl {
+  padding: 13px 14px;
+}
+
+.task-facts dl > div,
+.plan-sheet dl > div {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 84px minmax(0, 1fr);
+}
+
+.task-facts dt,
+.plan-sheet dt {
+  color: var(--app-dimmed);
+}
+
+.task-facts dd,
+.plan-sheet dd {
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-links {
+  border-top: 1px solid var(--app-border-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.task-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.task-sheet > .task-actions {
+  margin-top: auto;
+}
+
+.task-actions button {
+  background: var(--app-surface);
+  border: 1px solid var(--plan-accent);
+  border-radius: 12px;
+  color: var(--plan-accent);
+  font-size: 17px;
+  font-weight: 600;
+  min-height: 52px;
+  min-width: 150px;
+  padding: 0 24px;
+}
+
+.task-actions .is-primary,
+.plan-entry .is-primary {
+  background: var(--plan-accent);
+  color: var(--plan-accent-text);
+}
+
+/* --- entry line, tabs, messages --- */
+
+.plan-foot {
+  bottom: 0;
+  position: sticky;
+  z-index: 5;
+}
+
+.plan-entry {
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text);
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 10px 12px;
+}
+
+.plan-entry input {
+  background: var(--app-surface-muted);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 10px;
+  color: inherit;
+  flex: 0 1 760px;
+  font: inherit;
+  font-size: 16px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.plan-entry button {
+  background: var(--app-surface);
+  border: 1px solid var(--plan-accent);
+  border-radius: 10px;
+  color: var(--plan-accent);
+  flex: 0 0 auto;
+  font-weight: 600;
+  height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.plan-tabs {
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-border-muted);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.plan-tabs button {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--app-dimmed);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 3px;
+  justify-content: center;
+  min-height: 58px;
+}
+
+.plan-tabs [aria-current="page"] {
+  color: var(--plan-accent);
+}
+
+.plan-toast {
+  align-items: center;
+  background: var(--plan-toast);
+  border-radius: 12px;
+  bottom: 88px;
+  box-shadow: 0 10px 30px var(--app-card-shadow);
+  color: #ffffff;
+  display: flex;
+  gap: 16px;
+  padding: 6px 8px 6px 20px;
+  position: fixed;
+  right: 32px;
+  z-index: 30;
+}
+
+.plan-toast button {
+  background: none;
+  border: 0;
+  color: #9adfd1;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.plan-alert {
+  background: #fdecea;
+  border: 1px solid #f2b8b1;
+  border-radius: 12px;
+  color: #7a1a12;
+}
+
+.plan-pages .plan-alert,
+form .plan-alert {
+  padding: 11px 14px;
+}
+
+.plan-alert.is-floating {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  left: 50%;
+  max-width: min(640px, calc(100vw - 24px));
+  position: fixed;
+  top: 84px;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 30;
+}
+
+.plan-alert button {
+  background: none;
+  border: 0;
+  font-weight: 600;
+  min-height: 36px;
+  text-decoration: underline;
+}
+
+/* --- first visit --- */
+
+.plan-setup form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: visible;
+  padding: 14px 16px 6px;
+}
+
+.plan-setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.plan-setup-row > :first-child {
+  flex: 1 1 220px;
+}
+
+.plan-setup .plan-more {
+  align-self: flex-start;
+  padding: 0;
+}
+
+/* --- the dialog of a task --- */
+
+.sheet-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheet-title span {
+  color: var(--plan-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sheet-title strong {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.plan-sheet {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  gap: 14px;
+}
+
+.sheet-question {
+  background: var(--app-surface-muted);
+  border-radius: 10px;
+}
+
+.plan-sheet .sheet-question {
+  padding: 10px 12px;
+}
+
+.sheet-open {
+  align-items: center;
+  background: var(--plan-accent-soft);
+  border: 0;
+  border-radius: 10px;
+  display: flex;
+  font-weight: 600;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+}
+
+.sheet-places {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sheet-places button,
+.sheet-swap button {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 10px;
+  font-weight: 600;
+  min-height: 46px;
+}
+
+.sheet-places [aria-pressed="true"] {
+  background: var(--plan-accent-soft);
+  border-color: var(--plan-accent);
+}
+
+.sheet-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet-swap button {
+  font-weight: 500;
+  padding: 8px 14px;
+  text-align: left;
+}
+
+.plan-sheet .task-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The plan spans all projects; the link to them is enough. */
+.plan-shell .project-jump {
+  display: none;
+}
+
+/* --- phones and narrow tablets --- */
+
+@media (max-width: 900px) {
+  /* The pages bring their own top and tabs. */
+  .plan-shell .app-topbar {
+    display: none;
+  }
+
+  .plan-shell {
+    grid-template-rows: 1fr;
+  }
+
+  .plan-pages {
+    min-height: 100dvh;
+  }
+
+  .plan-head {
+    padding: 24px 20px 18px;
+  }
+
+  .plan-head h1 {
+    font-size: 26px;
+  }
+
+  .plan-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 18px 16px 24px;
+  }
+
+  .plan-columns > * {
+    margin-bottom: 0;
+  }
+
+  .plan-board {
+    align-items: stretch;
+  }
+
+  .today-big3 ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-entry input {
+    flex: 1 1 auto;
+  }
+
+  .focus-page {
+    gap: 12px;
+    padding: 24px 16px 16px;
+  }
+
+  .focus-head {
+    padding: 0 4px 4px;
+  }
+
+  .focus-head h1 {
+    font-size: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  .focus-head span {
+    font-size: 14px;
+  }
+
+  .focus-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .focus-card {
+    border-radius: 18px;
+    flex: 1 0 auto;
+    gap: 10px;
+    min-height: 176px;
+    padding: 16px 18px 18px;
+  }
+
+  .focus-card-head {
+    gap: 12px;
+  }
+
+  .focus-card-head .plan-pad {
+    margin: 0 0 0 -4px;
+  }
+
+  .focus-card-state {
+    flex-direction: row;
+    flex-wrap: wrap;
+    font-size: 14px;
+    gap: 0 10px;
+  }
+
+  .focus-title {
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .focus-progress {
+    gap: 5px;
+  }
+
+  .focus-progress span {
+    border-radius: 3px;
+    height: 6px;
+  }
+
+  .focus-free {
+    border-radius: 18px;
+    border-width: 1.5px;
+    flex: 0 0 64px;
+    font-size: 16px;
+    min-height: 64px;
+    padding: 0 16px;
+  }
+
+  .task-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .task-bar {
+    align-items: center;
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: space-between;
+    max-width: none;
+    padding: 10px 8px 0;
+  }
+
+  .task-back {
+    align-self: center;
+    font-size: 17px;
+    gap: 6px;
+    margin-left: 0;
+  }
+
+  .task-switch {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .task-switch button,
+  .task-switch .is-current {
+    background: none;
+    display: grid;
+    height: 48px;
+    padding: 0;
+    place-items: center;
+    width: 48px;
+  }
+
+  .task-switch .is-current .plan-pad path {
+    fill: #ffffff;
+    stroke: #ffffff;
+  }
+
+  .task-switch .is-current .plan-pad text {
+    fill: #0f1d2c;
+  }
+
+  .task-sheet {
+    background: var(--app-bg);
+    border-radius: 0;
+    flex: 1 1 auto;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .task-head {
+    background: var(--plan-slate);
+    color: var(--plan-slate-text);
+    gap: 8px;
+    padding: 2px 18px 20px;
+  }
+
+  .task-head > div {
+    color: var(--plan-slate-dim);
+    font-size: 14px;
+  }
+
+  .task-head strong,
+  .task-head h1 {
+    color: var(--plan-slate-text);
+  }
+
+  .task-head .is-late {
+    color: #ffc2b8;
+  }
+
+  .task-head h1 {
+    font-size: 25px;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .task-body {
+    flex: 1 1 auto;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 20px;
+    padding: 18px 16px 24px;
+  }
+
+  .task-steps,
+  .task-side {
+    flex: 0 0 auto;
+  }
+
+  .task-side {
+    gap: 20px;
+  }
+
+  .task-step {
+    font-size: 16px;
+    gap: 12px;
+  }
+
+  .task-sheet > .task-actions {
+    background: var(--app-surface);
+    border-top: 1px solid var(--app-border);
+    bottom: 0;
+    flex-wrap: nowrap;
+    gap: 10px;
+    margin-top: 0;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    position: sticky;
+  }
+
+  .task-sheet > .task-actions button {
+    flex: 1 1 0;
+    font-size: 16px;
+    min-width: 0;
+  }
+
+  .plan-toast {
+    bottom: 132px;
+    gap: 12px;
+    justify-content: space-between;
+    left: 12px;
+    padding-left: 16px;
+    right: 12px;
+  }
+
+  .plan-pages.is-dark .plan-toast {
+    bottom: 72px;
+  }
+
+  .plan-pages.has-task .plan-toast {
+    bottom: 94px;
+  }
+
+  .plan-alert.is-floating {
+    top: 12px;
+  }
+
+  /* The dialog of a task comes up from the bottom, where the thumb is. */
+  .plan-sheet-inner {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .plan-sheet-content {
+    border-radius: 20px 20px 0 0;
+    flex: 1 1 100%;
+    max-height: 90dvh;
+  }
+}

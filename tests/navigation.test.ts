@@ -110,6 +110,30 @@ describe("archived projects URLs", () => {
   });
 });
 
+describe("plan URLs", () => {
+  it("parses and formats the pages of the plan", () => {
+    for (const view of ["focus", "today", "plan", "done"] as const) {
+      const navigation = { activeView: view, selectedProjectId: "" };
+      expect(parseNavigationPath(`/${view}`)).toEqual(navigation);
+      expect(formatNavigationPath(navigation)).toBe(`/${view}`);
+    }
+  });
+
+  it("gives a task its own address", () => {
+    const task = {
+      activeView: "focus",
+      selectedProjectId: "",
+      taskKey: "PC-80",
+    } as const;
+    expect(parseNavigationPath("/focus/PC-80/")).toEqual(task);
+    expect(formatNavigationUrl(task, "ignored")).toBe("/focus/PC-80");
+    expect(parseNavigationPath("/today/PC-80")).toEqual({
+      activeView: "today",
+      selectedProjectId: "",
+    });
+  });
+});
+
 describe("board search URLs", () => {
   it("reads the board search from the q parameter", () => {
     expect(parseBoardSearch("?q=VP-85")).toBe("VP-85");

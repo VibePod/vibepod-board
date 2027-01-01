@@ -16,6 +16,16 @@ const project = (id: string, title: string): Project => ({
   updatedAt: "2026-06-04T00:00:00.000Z",
 });
 
+describe("the plan", () => {
+  it("is outside every project", () => {
+    expect(shouldShowProjectSidebar("focus", true)).toBe(false);
+    expect(navigationForProjectSelection("today", "project-1")).toEqual({
+      activeView: "ideas",
+      selectedProjectId: "project-1",
+    });
+  });
+});
+
 describe("layout navigation helpers", () => {
   it("opens selected projects on tasks from the home view", () => {
     expect(navigationForProjectSelection("projects", "project-1")).toEqual({

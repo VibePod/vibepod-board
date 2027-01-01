@@ -138,6 +138,7 @@ Opening and reading pull requests uses the same `GITHUB_TOKEN` as issue sync (se
 - `PATCH /api/documents/:id`
 - `GET /api/plan`
 - `GET /api/plan/period`
+- `GET /api/plan/tasks/:task`
 - `PATCH /api/plan/settings`
 - `POST /api/plan/tasks`
 - `POST /api/plan/moves`
@@ -706,6 +707,15 @@ The projects hold what there is to do. The personal plan says when you mean to d
 - What is still open when its week ends is **left over**, and shows since when.
 - **Coming up** lists what is due or closes within seven days or is late, **Needs you** the approved tasks without a pull request and the questions of workers, and **quick** the tasks with the label `quick`. They come from all your projects, planned or not.
 - **Steps** are the checkbox lines in a task's details, such as `- [ ] Write the intro`. The first open one is the next step.
+
+In the browser the plan has four pages, which **My plan** in the top bar leads to. On a phone they are at the bottom of the screen.
+
+- **Focus** (`/focus`) shows the BIG 3 and nothing else, each with its next step. What is in progress stands out. The board opens here while something is in BIG 3, otherwise on Today, and on the projects for somebody who does not plan.
+- **Today** (`/today`) has the BIG 3, what needs you, what is coming up, what is left over, and the quick tasks.
+- **Plan** (`/plan`) has every place side by side. Tap a task to move, start or finish it. Tasks that have waited in Later for a year are asked about: keep or drop.
+- **Done** (`/done`) lists what you finished, by day and period.
+
+Each task has a page of its own, such as `/focus/PC-80`, with its steps to tick off, its details and the notes linked to it. From one of the BIG 3, the numbers lead straight to the other two, and back returns to the page you came from. On a keyboard, `1`, `2`, `3` and `Esc` do the same. The line at the bottom adds a task to this week, or logs one that is done; `[A] Write the talk` gives it the priority A.
 
 Choose a **personal project** for what belongs to no other, usually a [simple](#simple-projects) one. New tasks go there, its tasks are named by their bare number, and one that has no place yet waits in Later. Its numbers begin at 11, because 1, 2 and 3 always mean the BIG 3. It shows in no other plan, not even in the admin's.
 

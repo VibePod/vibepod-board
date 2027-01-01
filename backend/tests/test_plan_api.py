@@ -10,7 +10,15 @@ from sqlmodel import Session
 
 from vibepod_board.access import admin_access
 from vibepod_board.enums import BoardColumn, Workflow
-from vibepod_board.services import board, ideas, plan_writes, planner, projects, tokens
+from vibepod_board.services import (
+    board,
+    documents,
+    ideas,
+    plan_writes,
+    planner,
+    projects,
+    tokens,
+)
 
 ADMIN = admin_access("admin")
 
@@ -62,6 +70,40 @@ def test_the_pages_read_and_change_the_plan(client: TestClient, home) -> None:
     assert [item["key"] for day in period["days"] for item in day["items"]] == ["FR-12"]
     assert client.get("/api/plan/period?offset=-1").json()["done"] == 0
     assert client.get("/api/plan/period?offset=1").status_code == 400
+
+
+def test_one_task_comes_with_its_text_and_its_notes(
+    client: TestClient, session: Session, home, app
+) -> None:
+    login(client)
+    added = send(
+        client,
+        "tasks",
+        {"title": "Publish", "slot": "big3", "details": "Why\n- [ ] Set the date"},
+        {"title": "Elsewhere"},
+        status=201,
+    )
+    task_id, other_id = (item["id"] for item in added["items"])
+    for title, linked in (("Outline", [task_id, other_id]), ("Unrelated", [other_id])):
+        documents.create_document(
+            session, ADMIN, title=title, project_id=home.id, linked_idea_ids=linked
+        )
+
+    for name in ("FR-11", "1", task_id):
+        page = client.get(f"/api/plan/tasks/{name}").json()
+        assert (page["task"]["key"], page["task"]["position"]) == ("FR-11", 1)
+        assert page["idea"]["details"].startswith("Why")
+        assert [note["title"] for note in page["notes"]] == ["Outline"]
+
+    # A token without the permission for documents gets the task, but not the notes.
+    created = tokens.create_token(session, "Reader", [home.id], {"tasks": "read"})
+    page = TestClient(client.app).get(
+        "/api/plan/tasks/FR-11", headers={"Authorization": f"Bearer {created.token}"}
+    )
+    assert page.json()["notes"] == []
+    client.patch("/api/ideas/FR-12", json={"status": "denied"})
+    gone = client.get("/api/plan/tasks/FR-12")
+    assert (gone.status_code, gone.json()["error"]) == (404, "Task not found: FR-12 was dropped")
 
 
 def test_a_full_big3_answers_409_with_its_tasks(client: TestClient, home) -> None:
