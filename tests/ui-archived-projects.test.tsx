@@ -203,7 +203,7 @@ describe("archived projects", () => {
   it("lists archived projects from the top-level entry and opens one read-only", async () => {
     await renderApp("/projects");
 
-    const topnav = await screen.findByRole("navigation", { name: "Projects" });
+    const topnav = await screen.findByRole("navigation", { name: "Main" });
     await userEvent.click(
       within(topnav).getByRole("link", { name: "Archived projects" }),
     );

@@ -100,7 +100,9 @@ import {
   type ImportProjectResult,
   ideaStatuses,
   type PermissionArea,
+  type PersonalPlan,
   type PlanDocument,
+  type PlanTask,
   type Project,
   type ProjectBundle,
   type ProjectWorkflow,
@@ -163,10 +165,13 @@ import type { MarkdownFieldMode } from "./markdownField.js";
 import {
   formatNavigationPath,
   formatNavigationUrl,
+  isPlanView,
   type NavigationState,
   type NavigationView,
+  type PlanView,
   parseBoardSearch,
   parseNavigationPath,
+  planViews,
 } from "./navigation.js";
 import { PasswordChangeForm } from "./PasswordChange.js";
 import {
@@ -179,6 +184,8 @@ import {
   PullRequestPanel,
   SuggestedPullRequest,
 } from "./PullRequest.js";
+import { PlanPages, planViewNames } from "./plan/PlanPages.js";
+import { startView } from "./plan/planText.js";
 import {
   downloadResponse,
   parseProjectBundleText,
@@ -462,6 +469,14 @@ const App = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     initialNavigation.selectedProjectId,
   );
+  // The task that is open on a page of its own in the plan.
+  const [planTaskKey, setPlanTaskKey] = useState(
+    initialNavigation.taskKey ?? "",
+  );
+  // Without an address of its own, the board opens where its user left off planning.
+  const [isChoosingStart, setIsChoosingStart] = useState(
+    () => window.location.pathname === "/",
+  );
   const [projectModal, setProjectModal] = useState<ProjectModalState | null>(
     null,
   );
@@ -662,6 +677,7 @@ const App = () => {
     });
     setSelectedProjectId("");
     setActiveView("projects");
+    setPlanTaskKey("");
     setBoardSearch("");
     setIsTokenManagerOpen(false);
   };
@@ -827,14 +843,15 @@ const App = () => {
       initialNavigation,
       initialBoardSearch,
     );
-    if (currentUrl() !== normalizedUrl) {
-      window.history.replaceState(null, "", normalizedUrl);
+    if (window.location.pathname !== "/" && currentUrl() !== normalizedUrl) {
+      window.history.replaceState(window.history.state, "", normalizedUrl);
     }
 
     const updateNavigationFromUrl = () => {
       const nextNavigation = parseNavigationPath(window.location.pathname);
       setActiveView(nextNavigation.activeView);
       setSelectedProjectId(nextNavigation.selectedProjectId);
+      setPlanTaskKey(nextNavigation.taskKey ?? "");
       setBoardSearch(
         nextNavigation.activeView === "board"
           ? parseBoardSearch(window.location.search)
@@ -846,6 +863,35 @@ const App = () => {
     return () =>
       window.removeEventListener("popstate", updateNavigationFromUrl);
   }, []);
+
+  const isSignedIn =
+    auth.status === "authenticated" && !auth.mustChangePassword;
+  useEffect(() => {
+    if (!isChoosingStart || !isSignedIn) return;
+    let cancelled = false;
+    void api<PersonalPlan>("/api/plan")
+      .then(startView)
+      .catch(() => "projects" as const)
+      .then((view) => {
+        if (cancelled) return;
+        const start = { activeView: view, selectedProjectId: "" };
+        window.history.replaceState(null, "", formatNavigationPath(start));
+        setActiveView(view);
+        setIsChoosingStart(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isChoosingStart, isSignedIn]);
+
+  // The plan changes tasks without loading the board. It is loaded once somebody looks at it.
+  const isBoardStale = useRef(false);
+  const showsPlan = isPlanView(activeView);
+  useEffect(() => {
+    if (showsPlan || !isBoardStale.current) return;
+    isBoardStale.current = false;
+    void loadStateRef.current({ background: true }).catch(() => undefined);
+  }, [showsPlan]);
 
   useEffect(() => {
     if (!readinessModal) {
@@ -1258,7 +1304,7 @@ const App = () => {
   const projectOptions = projectSelectorOptions(state.projects);
   const isDarkTheme = colorScheme === "dark";
 
-  if (auth.status === "checking") {
+  if (auth.status === "checking" || (isSignedIn && isChoosingStart)) {
     return (
       <main className="login-shell">
         <Paper className="login-panel" withBorder radius="md" p="lg">
@@ -1365,15 +1411,37 @@ const App = () => {
   // the assigned projects and manages their own API tokens.
   const isAdmin = auth.role === "admin";
 
-  const navigateTo = (navigation: NavigationState) => {
+  /** `from` is the page of the plan a task is opened from, where one step back leads. */
+  const navigateTo = (
+    navigation: NavigationState,
+    { replace = false, from }: { replace?: boolean; from?: PlanView } = {},
+  ) => {
     // Navigating always lands on an unfiltered view.
     const url = formatNavigationUrl(navigation);
-    if (currentUrl() !== url) {
-      window.history.pushState(null, "", url);
+    const entry = from ? { from } : null;
+    if (replace) {
+      window.history.replaceState(entry, "", url);
+    } else if (currentUrl() !== url) {
+      window.history.pushState(entry, "", url);
     }
     setSelectedProjectId(navigation.selectedProjectId);
     setActiveView(navigation.activeView);
+    setPlanTaskKey(navigation.taskKey ?? "");
     setBoardSearch("");
+  };
+
+  const openPlanView = (view: PlanView) =>
+    navigateTo({ activeView: view, selectedProjectId: "" });
+
+  /** Opens the same dialog as in the project, on top of the plan. */
+  const editPlannedTask = async (task: PlanTask) => {
+    setSelectedProjectId(task.projectId);
+    try {
+      const idea = (await loadState()).find((item) => item.id === task.id);
+      if (idea) openEditTask(idea);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load task");
+    }
   };
 
   const changeBoardSearch = (search: string) => {
@@ -2347,7 +2415,7 @@ const App = () => {
 
   return (
     <main
-      className={`shell ${activeView === "projects" || activeView === "archivedProjects" ? "home-shell" : "project-shell"}`}
+      className={`shell ${activeView === "projects" || activeView === "archivedProjects" || showsPlan ? "home-shell" : "project-shell"}${showsPlan ? " plan-shell" : ""}`}
     >
       <header className="app-topbar">
         <a
@@ -2366,14 +2434,21 @@ const App = () => {
           </span>
           <span>vibepod-board</span>
         </a>
-        <nav className="app-topnav" aria-label="Projects">
+        <nav className="app-topnav" aria-label="Main">
           {(
             [
+              // The plan shows its pages while it is open, else the way to it.
+              ...(showsPlan
+                ? planViews.map((view) => [view, planViewNames[view]] as const)
+                : [["today", "My plan"] as const]),
               ["projects", "Projects"],
               ["archivedProjects", "Archived projects"],
             ] as const
           )
-            .filter(([view]) => isAdmin || view !== "archivedProjects")
+            .filter(
+              ([view]) =>
+                view !== "archivedProjects" || (isAdmin && !showsPlan),
+            )
             .map(([view, label]) => (
               <a
                 key={view}
@@ -2476,7 +2551,37 @@ const App = () => {
         />
       )}
 
-      <section className="workspace">
+      {showsPlan && (
+        <PlanPages
+          view={activeView}
+          taskKey={planTaskKey}
+          from={cameFrom() ?? "focus"}
+          projects={state.projects}
+          boardVersion={loadCount}
+          onView={openPlanView}
+          onTask={(taskKey, options) =>
+            navigateTo(
+              { activeView: "focus", selectedProjectId: "", taskKey },
+              { from: activeView, ...options },
+            )
+          }
+          onBack={() =>
+            cameFrom()
+              ? window.history.back()
+              : navigateTo(
+                  { activeView: "focus", selectedProjectId: "" },
+                  { replace: true },
+                )
+          }
+          onProjects={returnToProjects}
+          onEdit={(task) => void editPlannedTask(task)}
+          onChanged={() => {
+            isBoardStale.current = true;
+          }}
+        />
+      )}
+
+      <Workspace isShown={!showsPlan}>
         <header className="topbar">
           <div>
             <Title order={2}>{viewTitle(activeView, selectedProject)}</Title>
@@ -3768,7 +3873,7 @@ const App = () => {
             )}
           </Stack>
         )}
-      </section>
+      </Workspace>
 
       <Modal
         opened={!!projectImport}
@@ -5172,6 +5277,21 @@ export const AppShell = () => (
 );
 
 const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+
+/** The page of the plan the open task was opened from, kept in its history entry. */
+const cameFrom = (): PlanView | undefined => {
+  const from = (window.history.state as { from?: unknown } | null)?.from;
+  return typeof from === "string" && isPlanView(from) ? from : undefined;
+};
+
+/** The page of a project or of a project list. The plan brings a page of its own. */
+const Workspace = ({
+  isShown,
+  children,
+}: {
+  isShown: boolean;
+  children: ReactNode;
+}) => (isShown ? <section className="workspace">{children}</section> : null);
 
 const countCards = (columns: BoardColumns) =>
   boardColumns.reduce(
