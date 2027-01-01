@@ -1711,14 +1711,15 @@ const App = () => {
   };
 
   /** Every close path routes through here, so unsaved edits are never dropped silently. */
-  const closeTaskModal = () => {
+  const closeTaskModal = (): boolean => {
     if (
       hasTaskModalChanges() &&
       !window.confirm("Discard unsaved changes to this task?")
     ) {
-      return;
+      return false;
     }
     setTaskModal(null);
+    return true;
   };
 
   const saveTaskWithoutClose = async (event: FormEvent) => {
@@ -4617,6 +4618,14 @@ const App = () => {
                   minRows={7}
                 />
               </MarkdownField>
+              {taskModal.draft.id && (
+                <LinkedNotes
+                  notes={notesOfTask(taskModal.draft.id, state.documents)}
+                  onOpen={(note) => {
+                    if (closeTaskModal()) openNote(note);
+                  }}
+                />
+              )}
               <Group justify="flex-end" gap="sm">
                 {taskModal.mode === "edit" &&
                   taskModal.draft.id &&

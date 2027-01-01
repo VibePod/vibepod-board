@@ -222,4 +222,20 @@ describe("notes of a task", () => {
     );
     expect(await screen.findByText("The room holds 40 people.")).toBeTruthy();
   });
+
+  it("shows it for a task without a board card too", async () => {
+    await open("/projects/project-1/notes");
+    await userEvent.click(await screen.findByRole("button", { name: /Venue/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "APP-2 Order the food" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Venue" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.pathname).toBe("/projects/project-1/notes");
+  });
 });
