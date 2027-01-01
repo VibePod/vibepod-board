@@ -299,12 +299,9 @@ class FinishedList:
         self.corrected: dict[str, date | None] = {}
         # A list is filled around the day it is named after, and the newest thing in it tells
         # which year that was.
-        newest = max(
-            _born(column.id),
-            *(card.created_at for card in cards),
-            *(entered[card.id] for card in cards if card.id in entered),
-        )
-        self.last = last_day(column.name, calendar.day_of(newest))
+        moments = [_born(column.id), *(card.created_at for card in cards)]
+        moments += [entered[card.id] for card in cards if card.id in entered]
+        self.last = last_day(column.name, calendar.day_of(max(moments)))
 
     def __iter__(self) -> Iterator[tuple[TrelloCard, Completion]]:
         heading: date | None = None

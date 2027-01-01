@@ -370,6 +370,19 @@ def test_finished_cards_become_finished_tasks(session: Session, home) -> None:
     assert ideas.get_idea(session, ADMIN, "FR-11").title == "Still open"
 
 
+def test_the_list_of_a_new_period_is_empty(session: Session, home) -> None:
+    export = Export()
+    export.card(export.list("Done (23 Jan)"), "Archived", closed=True)
+    export.list("Done (9 Jan)")
+    export.card(export.list("This Week"), "Still open")
+
+    assert outcomes(bring(session, export)) == {
+        "Done (23 Jan)": {},
+        "Done (9 Jan)": {},
+        "This Week": {"this_week": 1},
+    }
+
+
 def test_an_import_can_be_repeated_for_new_cards(session: Session, home) -> None:
     export = Export()
     week = export.list("This Week")
