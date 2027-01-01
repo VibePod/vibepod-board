@@ -113,7 +113,7 @@ def _card(session: Session, idea: IdeaRow) -> BoardCardRow | None:
     ).first()
 
 
-def _entry(session: Session, planner: Planner, idea_id: str) -> PlanEntryRow | None:
+def entry_for(session: Session, planner: Planner, idea_id: str) -> PlanEntryRow | None:
     found = entries_of(session, planner.user_id, PlanEntryRow.idea_id == idea_id)
     return found[0] if found else None
 
@@ -133,7 +133,7 @@ def _put(
         PlanSlot.NEXT_WEEK: calendar.next_week.start,
     }
     stored = WEEK if slot in weeks else slot.value
-    entry = _entry(session, planner, idea_id)
+    entry = entry_for(session, planner, idea_id)
     last = session.exec(
         select(func.max(PlanEntryRow.rank)).where(
             owned_by(PlanEntryRow, planner.user_id), PlanEntryRow.slot == stored
@@ -179,7 +179,7 @@ def _named(planner: Planner, session: Session, entry: PlanEntryRow) -> str:
     return f"{number}{_key(planner, idea)} {idea.title}"
 
 
-def _place(
+def place_task(
     session: Session,
     planner: Planner,
     idea: IdeaRow,
@@ -188,6 +188,7 @@ def _place(
     replace: IdeaRow | None,
     timestamp: datetime,
 ) -> None:
+    """Gives a task its place, without a transaction of its own."""
     if slot == NO_SLOT:
         _drop_entry(session, planner, PlanEntryRow.idea_id == idea.id)
         return
@@ -310,7 +311,7 @@ def _set_state(
         assert_permitted(access, idea.project_id, Requirement(Area.BOARD, Level.WRITE))
         apply_card_update(session, access, idea.id, timestamp, **changes)
     if state != TaskState.DONE:
-        entry = _entry(session, planner, idea.id)
+        entry = entry_for(session, planner, idea.id)
         slot = slot_of(entry, planner.calendar) if entry else None
         # Pausing or reopening a task must not make it vanish.
         begun = slot is None and previous != TaskState.TODO
@@ -382,7 +383,7 @@ def plan_tasks(
 
     def write(named: _Named) -> str:
         item = named.item
-        _place(
+        place_task(
             session,
             planner,
             named.idea,
@@ -430,7 +431,7 @@ def set_task_states(
     return describe(session, planner, written)
 
 
-def _project_for(
+def project_for(
     session: Session, access: AccessContext, planner: Planner, reference: str | None
 ) -> str:
     if reference:
@@ -469,7 +470,7 @@ def add_tasks(
             session,
             access,
             item["title"],
-            project_id=_project_for(session, access, planner, item.get("project")),
+            project_id=project_for(session, access, planner, item.get("project")),
             details=item.get("details"),
             labels=item.get("labels"),
             priority=item.get("priority"),
@@ -478,7 +479,7 @@ def add_tasks(
         )
         if state != TaskState.DONE:
             replace = item.get("replace")
-            _place(
+            place_task(
                 session,
                 planner,
                 idea,
