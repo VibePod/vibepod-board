@@ -159,6 +159,7 @@ import {
   MarkdownPreview,
 } from "./MarkdownField.js";
 import type { MarkdownFieldMode } from "./markdownField.js";
+import { LinkedNotes, NoteTasks } from "./NoteLinks.js";
 import {
   formatNavigationPath,
   formatNavigationUrl,
@@ -167,6 +168,7 @@ import {
   parseBoardSearch,
   parseNavigationPath,
 } from "./navigation.js";
+import { notesOfTask, taskLinkLabel, tasksOfNote } from "./noteLinkUtils.js";
 import { PasswordChangeForm } from "./PasswordChange.js";
 import {
   PlanReadyDialog,
@@ -286,7 +288,7 @@ type NoteDraft = {
   title: string;
   kind: DocumentKind;
   content: string;
-  linkedIdeaId: string;
+  linkedIdeaIds: string[];
 };
 
 type TaskModalState = {
@@ -385,7 +387,7 @@ const emptyNoteDraft = (): NoteDraft => ({
   title: "",
   kind: "notes",
   content: "",
-  linkedIdeaId: "",
+  linkedIdeaIds: [],
 });
 
 const emptyLoginDraft = (): LoginDraft => ({
@@ -1796,9 +1798,19 @@ const App = () => {
         title: document.title,
         kind: document.kind,
         content: document.content,
-        linkedIdeaId: document.linkedIdeaIds[0] ?? "",
+        linkedIdeaIds: document.linkedIdeaIds,
       },
     });
+  };
+
+  /** Leaves the task view for the project's notes, with this one unfolded. */
+  const openNote = (document: PlanDocument) => {
+    setTaskViewModal(null);
+    navigateTo({
+      activeView: "documents",
+      selectedProjectId: document.projectId,
+    });
+    setOpenNoteIds((current) => [...new Set([...current, document.id])]);
   };
 
   const updateNoteDraft = (patch: Partial<NoteDraft>) => {
@@ -2293,9 +2305,7 @@ const App = () => {
       title: noteModal.draft.title,
       content: noteModal.draft.content,
       kind: noteModal.draft.kind,
-      linkedIdeaIds: noteModal.draft.linkedIdeaId
-        ? [noteModal.draft.linkedIdeaId]
-        : [],
+      linkedIdeaIds: noteModal.draft.linkedIdeaIds,
     };
 
     if (noteModal.mode === "create") {
@@ -3689,6 +3699,11 @@ const App = () => {
                           value={document.content}
                           emptyText="No note content yet."
                         />
+                        <NoteTasks
+                          tasks={tasksOfNote(document, state.ideas)}
+                          projectKey={selectedProject.key}
+                          onOpen={openTaskById}
+                        />
                         <Group gap="xs">
                           <Button
                             type="button"
@@ -4163,6 +4178,11 @@ const App = () => {
                 </Stack>
               </Paper>
             )}
+
+            <LinkedNotes
+              notes={notesOfTask(taskViewIdea.id, state.documents)}
+              onOpen={openNote}
+            />
 
             {/* A runner reports after moving the card, so what the workers do reloads too,
                 and so does every board load. */}
@@ -4682,19 +4702,19 @@ const App = () => {
                   label: kind,
                 }))}
               />
-              <Select
-                label="Linked Task"
-                value={noteModal.draft.linkedIdeaId}
-                onChange={(value) =>
-                  updateNoteDraft({ linkedIdeaId: value ?? "" })
-                }
-                data={[
-                  { value: "", label: "None" },
-                  ...projectIdeas.map((idea) => ({
-                    value: idea.id,
-                    label: idea.title,
-                  })),
-                ]}
+              <MultiSelect
+                label="Linked Tasks"
+                value={noteModal.draft.linkedIdeaIds}
+                onChange={(linkedIdeaIds) => updateNoteDraft({ linkedIdeaIds })}
+                data={projectIdeas.map((idea) => ({
+                  value: idea.id,
+                  label: taskLinkLabel(idea, selectedProject?.key ?? ""),
+                }))}
+                placeholder="Search tasks"
+                limit={50}
+                searchable
+                clearable
+                hidePickedOptions
               />
               <Textarea
                 label="Content"
