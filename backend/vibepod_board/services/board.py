@@ -315,7 +315,7 @@ def _given_completion(
     return completed
 
 
-def _apply_card_update(
+def apply_card_update(
     session: Session,
     access: AccessContext,
     reference: str,
@@ -397,7 +397,7 @@ def _apply_card_update(
 @transactional
 def update_card(session: Session, access: AccessContext, card_id: str, **changes: Any) -> BoardCard:
     timestamp = now()
-    card, moved = _apply_card_update(session, access, card_id, timestamp, **changes)
+    card, moved = apply_card_update(session, access, card_id, timestamp, **changes)
     decorated = decorate_card(session, card_from_row(card))
     if moved:
         message = f"Moved card to {BoardColumn(card.column_name)}: {card.title}"
@@ -441,7 +441,7 @@ def update_cards(
         changes = dict(item)
         reference = changes.pop("id")
         try:
-            card, moved = _apply_card_update(session, access, reference, timestamp, **changes)
+            card, moved = apply_card_update(session, access, reference, timestamp, **changes)
         except BoardError as error:
             raise batch_error(index, reference, error) from error
         written.append(card)

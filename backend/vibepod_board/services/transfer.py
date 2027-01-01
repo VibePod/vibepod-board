@@ -3,7 +3,7 @@ replaces an existing project with the same key; either way it is one transaction
 
 from datetime import datetime
 
-from sqlalchemy import delete
+from sqlalchemy import RowMapping, delete, insert
 from sqlmodel import Session, col, select
 
 from vibepod_board.access import token_access
@@ -27,6 +27,7 @@ from vibepod_board.tables import (
     DocumentRow,
     IdeaReadinessEventRow,
     IdeaRow,
+    PlanEntryRow,
     ProjectRow,
     TaskDependencyRow,
 )
@@ -242,6 +243,14 @@ def _insert_children(session: Session, bundle: ProjectBundle, destination: str) 
     session.flush()
 
 
+def _planned(session: Session, bundle: ProjectBundle) -> list[RowMapping]:
+    """The places the bundle's tasks have in personal plans. A plan belongs to a person, so it
+    is not in the bundle, and deleting a task to import it again must not take it out."""
+    entries = PlanEntryRow.metadata.tables[PlanEntryRow.__tablename__]
+    ids = [idea.id for idea in bundle.ideas]
+    return list(session.execute(entries.select().where(entries.c.idea_id.in_(ids))).mappings())
+
+
 @transactional
 def import_project(
     session: Session, bundle: ProjectBundle, replace_existing: bool = False
@@ -263,6 +272,7 @@ def import_project(
         raise Conflict(f"Project ID is already used: {bundle.project.id}")
     _assert_ids_available(session, bundle, destination)
 
+    planned = _planned(session, bundle) if existing else []
     if existing:
         for table in (BoardCardRow, DocumentRow, IdeaRow):
             session.execute(delete(table).where(col(table.project_id) == destination))
@@ -286,6 +296,8 @@ def import_project(
         )
         session.flush()
     _insert_children(session, bundle, destination)
+    if planned:
+        session.execute(insert(PlanEntryRow), [dict(entry) for entry in planned])
     imported = require_project(session, destination)
     highest = max((idea.task_number for idea in bundle.ideas), default=0)
     imported.last_task_number = max(imported.last_task_number, highest)

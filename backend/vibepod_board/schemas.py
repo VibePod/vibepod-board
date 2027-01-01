@@ -1,7 +1,7 @@
 """API models. They serialize to the exact JSON the TypeScript server produced: camelCase
 keys, optional fields left out rather than sent as null, and millisecond UTC timestamps."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -20,10 +20,13 @@ from vibepod_board.enums import (
     DocumentKind,
     IdeaStatus,
     InstructionType,
+    PlanNeed,
+    PlanSlot,
     Priority,
     ReviewVerdict,
     RunOutcome,
     TaskEventKind,
+    TaskState,
     WorkerState,
     WorkerStep,
     Workflow,
@@ -575,3 +578,115 @@ class TaskRun(ApiModel):
     started_at: Timestamp | None = None
     finished_at: Timestamp | None = None
     created_at: Timestamp
+
+
+class TaskStep(ApiModel):
+    """A checkbox line of the task's details."""
+
+    text: str
+    done: bool
+
+
+class PlanTask(ApiModel):
+    """A task as a personal plan shows it, whatever its project looks like."""
+
+    id: str
+    key: str
+    project_id: str
+    title: str
+    state: TaskState
+    # Its column on the project's board; left out while it has no card.
+    column: BoardColumn | None = None
+    labels: list[str]
+    priority: Priority | None = None
+    due_at: Timestamp | None = None
+    closes_at: Timestamp | None = None
+    completed_at: Timestamp | None = None
+    assignee: str | None = None
+    # Left out for a task that is not in the plan.
+    slot: PlanSlot | None = None
+    # Its number in BIG 3.
+    position: int | None = None
+    # When it came to its slot. Without a slot: when it began to need somebody, else when
+    # it was created.
+    since: date
+    # Only in BIG 3.
+    steps: list[TaskStep] | None = None
+    need: PlanNeed | None = None
+    # What the worker asked.
+    question: str | None = None
+
+
+class PlanSpan(ApiModel):
+    """Whole days, the last one included."""
+
+    start: date
+    end: date
+
+
+class PlanSettings(ApiModel):
+    # Left out until it is set; days then begin and end in UTC.
+    time_zone: str | None = None
+    period_days: int
+    # The last day of one period, from which every other period and week follows.
+    period_end: date
+    # The personal project.
+    project: ProjectRef | None = None
+
+
+class PersonalPlan(ApiModel):
+    """Somebody's plan across their projects. A task has one place in it, but can show in
+    `doing`, `needs_you`, `coming_up` and `quick` besides."""
+
+    settings: PlanSettings
+    today: date
+    period: PlanSpan
+    week: PlanSpan
+    following_week: PlanSpan
+    done_today: int
+    done_in_period: int
+    # Open tasks, and those finished today, which keep their number until it is given away.
+    big3: list[PlanTask]
+    free_big3: list[int]
+    # Numbers held by tasks in projects the caller may not read.
+    hidden_big3: list[int]
+    big5: list[PlanTask]
+    this_week: list[PlanTask]
+    next_week: list[PlanTask]
+    # Planned for a week that is over, oldest first.
+    left_over: list[PlanTask]
+    later: list[PlanTask]
+    # In progress and not in BIG 3.
+    doing: list[PlanTask]
+    needs_you: list[PlanTask]
+    # Due in the next seven days, or late.
+    coming_up: list[PlanTask]
+    # Open tasks with the label `quick`.
+    quick: list[PlanTask]
+
+
+class PlanDay(ApiModel):
+    date: date
+    items: list[PlanTask]
+
+
+class PlanPeriod(ApiModel):
+    """What was finished in one period, and what the plan holds from weeks that are over."""
+
+    period: PlanSpan
+    # 0 is the current period, -1 the one before it.
+    offset: int
+    done: int
+    # Days on which something was finished, the latest first.
+    days: list[PlanDay]
+    # Only for the current period.
+    left_over: list[PlanTask] | None = None
+    # Whether anything was finished before this period.
+    has_earlier: bool
+
+
+class PlanChange(ApiModel):
+    """What a write to the plan changed, in the order it was given, and the plan after it."""
+
+    items: list[PlanTask]
+    plan: PersonalPlan
