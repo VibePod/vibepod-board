@@ -182,6 +182,7 @@ export const PlanPages = ({
         <div className="plan-view">
           {taskKey ? (
             <TaskPage
+              key={taskKey}
               taskKey={taskKey}
               plan={plan}
               seen={seen}

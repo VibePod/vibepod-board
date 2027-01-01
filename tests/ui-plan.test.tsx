@@ -94,7 +94,10 @@ const ideaOf = (item: PlanTask, text: string) => ({
 let plan: PersonalPlan;
 let details: string;
 let isPhone: boolean;
-let answer: (path: string, body: unknown) => Response | undefined;
+let answer: (
+  path: string,
+  body: unknown,
+) => Response | Promise<Response> | undefined;
 
 const fakeBoard = () =>
   vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -102,7 +105,7 @@ const fakeBoard = () =>
     const method = init?.method ?? "GET";
     if (method !== "GET") {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-      const given = answer(path, body);
+      const given = await answer(path, body);
       if (given) return given;
       if (path === "/api/ideas/idea-11") {
         details = (body as { details: string }).details;
@@ -345,6 +348,76 @@ describe("focus", () => {
       "changed elsewhere",
     );
     expect(screen.getByRole("checkbox", { name: /Another step/ })).toBeTruthy();
+  });
+
+  it("does not save later ticks over what somebody else wrote", async () => {
+    const user = userEvent.setup();
+    details = "- [ ] One\n- [ ] Two";
+    let refuse = () => {};
+    answer = (path) => {
+      if (path !== "/api/ideas/idea-11") return undefined;
+      return new Promise((resolve) => {
+        refuse = () => {
+          details = "- [ ] One\n- [ ] Two\n- [ ] Three";
+          resolve(jsonResponse({ error: "Task FR-11 changed" }, 409));
+        };
+      });
+    };
+    const fetchMock = await open("/focus/FR-11");
+
+    await user.click(await screen.findByRole("checkbox", { name: /One/ }));
+    // Ticked while the first tick is still on its way.
+    await user.click(screen.getByRole("checkbox", { name: /Two/ }));
+    refuse();
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "changed elsewhere",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(writes(fetchMock)).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: /Three/ })).toBeTruthy();
+    for (const step of screen.getAllByRole("checkbox")) {
+      expect(step.getAttribute("aria-checked")).toBe("false");
+    }
+  });
+
+  it("goes on saving a task when another one is opened", async () => {
+    const user = userEvent.setup();
+    details = "- [ ] One\n- [ ] Two";
+    const later = "2027-01-01T11:00:00.000Z";
+    let finish = () => {};
+    let saves = 0;
+    answer = (path) => {
+      if (path !== "/api/ideas/idea-11" || ++saves > 1) return undefined;
+      return new Promise((resolve) => {
+        finish = () => {
+          const saved = ideaOf(
+            plan.big3[0] as PlanTask,
+            "- [x] One\n- [ ] Two",
+          );
+          resolve(jsonResponse({ item: { ...saved, updatedAt: later } }));
+        };
+      });
+    };
+    const fetchMock = await open("/focus/FR-11");
+    await user.click(await screen.findByRole("checkbox", { name: /One/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Two/ }));
+
+    await user.keyboard("2");
+    await at("/focus/FR-12");
+    expect(await screen.findByLabelText("New step")).toBeTruthy();
+    finish();
+
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(2));
+    // On top of the version the first one left, not of the other task's.
+    expect(writes(fetchMock)[1]).toEqual([
+      "PATCH /api/ideas/idea-11",
+      { details: "- [x] One\n- [x] Two", expectedUpdatedAt: later },
+    ]);
+    await user.keyboard("1");
+    await at("/focus/FR-11");
+    expect(await screen.findByText("2 of 2 done")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("finishes a task, goes back and can take it back", async () => {
