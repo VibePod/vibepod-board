@@ -20,6 +20,7 @@ from vibepod_board.enums import (
     DocumentKind,
     IdeaStatus,
     InstructionType,
+    Priority,
     ReviewVerdict,
     RunOutcome,
     TaskEventKind,
@@ -111,6 +112,11 @@ class Idea(ApiModel):
     repository_local_path: str | None = None
     repository_remote_url: str | None = None
     assignee: str | None = None
+    priority: Priority | None = None
+    # When its owner wants to have it done.
+    due_at: Timestamp | None = None
+    # The real deadline, after which it is too late.
+    closes_at: Timestamp | None = None
     readiness_score: int | None = None
     readiness_reason: str | None = None
     readiness_evaluated_at: Timestamp | None = None
@@ -190,6 +196,12 @@ class BoardCard(ApiModel):
     readiness_score: int | None = None
     readiness_reason: str | None = None
     readiness_evaluated_at: Timestamp | None = None
+    # Read from the task, like the dependencies above.
+    priority: Priority | None = None
+    due_at: Timestamp | None = None
+    closes_at: Timestamp | None = None
+    # When the card came to done; only done cards have it.
+    completed_at: Timestamp | None = None
     archived_at: Timestamp | None = None
     # An automated claim, held by the assignee until it expires or is handed back.
     claimed_at: Timestamp | None = None
@@ -240,6 +252,9 @@ class CompactIdea(ApiModel):
     labels: list[str]
     column: BoardColumn | None = None
     assignee: str | None = None
+    priority: Priority | None = None
+    due_at: Timestamp | None = None
+    closes_at: Timestamp | None = None
     readiness_score: int | None = None
     depends_on: list[str]
     blocked_by: list[str]
@@ -264,6 +279,9 @@ class CompactBoardCard(ApiModel):
     attempts: int | None = None
     blocked_reason: str | None = None
     question: str | None = None
+    priority: Priority | None = None
+    due_at: Timestamp | None = None
+    completed_at: Timestamp | None = None
     readiness_score: int | None = None
     details_length: int
     updated_at: Timestamp

@@ -132,6 +132,24 @@ ExpectedUpdatedAt = Annotated[
         description="Refuse the write if the record changed since this updatedAt.",
     ),
 ]
+PriorityArg = Annotated[
+    Literal["A", "B", "C", ""] | None,
+    Field(description="A, B or C, A being the most important. An empty string clears it."),
+]
+DueAt = Annotated[
+    str | None,
+    Field(
+        description="When the task should be done: an ISO timestamp with a UTC offset. An "
+        "empty string clears it."
+    ),
+]
+ClosesAt = Annotated[
+    str | None,
+    Field(
+        description="The real deadline, after which it is too late, when that differs from "
+        "dueAt: an ISO timestamp with a UTC offset. An empty string clears it."
+    ),
+]
 Holder = Annotated[
     str,
     Field(
@@ -502,6 +520,9 @@ def create_mcp_server(
         repositoryLocalPath: str | None = None,  # noqa: N803
         repositoryRemoteUrl: str | None = None,  # noqa: N803
         assignee: Assignee = None,
+        priority: PriorityArg = None,
+        dueAt: DueAt = None,  # noqa: N803
+        closesAt: ClosesAt = None,  # noqa: N803
         view: ViewArg = None,
     ) -> dict[str, Any]:
         return run(
@@ -520,6 +541,9 @@ def create_mcp_server(
                     repository_local_path=repositoryLocalPath,
                     repository_remote_url=repositoryRemoteUrl,
                     assignee=assignee,
+                    priority=priority,
+                    due_at=dueAt,
+                    closes_at=closesAt,
                 ),
                 view,
             )
@@ -557,6 +581,9 @@ def create_mcp_server(
             ),
         ] = None,
         assignee: Assignee = None,
+        priority: PriorityArg = None,
+        dueAt: DueAt = None,  # noqa: N803
+        closesAt: ClosesAt = None,  # noqa: N803
         status: IdeaStatus | None = None,
         onBoard: Annotated[  # noqa: N803
             bool | None,
@@ -586,6 +613,9 @@ def create_mcp_server(
                     repository_remote_url=repositoryRemoteUrl,
                     github_issue_url=githubIssueUrl,
                     assignee=assignee,
+                    priority=priority,
+                    due_at=dueAt,
+                    closes_at=closesAt,
                     on_board=onBoard,
                     readiness=readiness,
                     expected_updated_at=expectedUpdatedAt,
@@ -875,7 +905,9 @@ def create_mcp_server(
         "id or the key of its task such as VP-236. Only provided fields change. A claim "
         "written here also lands on the task. prTitle and prBody (markdown) edit the "
         "pull request the card suggests for Open PR; an empty string clears one. "
-        "suggestedPrTitle and suggestedPrBody are also accepted. Pass "
+        "suggestedPrTitle and suggestedPrBody are also accepted. Moving a card to done "
+        "records the moment in completedAt; give completedAt for work that was done earlier. "
+        "Pass "
         "expectedUpdatedAt to refuse a stale write. Echoes a compact record unless view says "
         "otherwise.",
         annotations=IDEMPOTENT,
@@ -892,6 +924,10 @@ def create_mcp_server(
         suggestedPrBody: str | None = None,  # noqa: N803
         prTitle: str | None = None,  # noqa: N803
         prBody: str | None = None,  # noqa: N803
+        completedAt: Annotated[  # noqa: N803
+            str | None,
+            Field(description="When a done card was done: an ISO timestamp with a UTC offset."),
+        ] = None,
         expectedUpdatedAt: ExpectedUpdatedAt = None,  # noqa: N803
         view: ViewArg = None,
     ) -> dict[str, Any]:
@@ -901,6 +937,7 @@ def create_mcp_server(
             "assignee": assignee,
             "suggested_pr_title": prTitle if prTitle is not None else suggestedPrTitle,
             "suggested_pr_body": prBody if prBody is not None else suggestedPrBody,
+            "completed_at": completedAt,
             "expected_updated_at": expectedUpdatedAt,
             **{
                 key: value

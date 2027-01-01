@@ -2,7 +2,7 @@
 titles are trimmed, and numbers and booleans must be real JSON numbers and booleans."""
 
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -20,6 +20,7 @@ from vibepod_board.enums import (
     ClaimMode,
     DocumentKind,
     IdeaStatus,
+    Priority,
     ReleaseOutcome,
     ReviewVerdict,
     RunOutcome,
@@ -98,6 +99,11 @@ class ProjectUpdate(ProjectSettings):
     summary: StrictStr | None = None
 
 
+# What a write may say about a date or a priority: a new value, or an empty string for none.
+OptionalPriority = Priority | Literal[""] | None
+OptionalTimestamp = AwareDatetime | Literal[""] | None
+
+
 class IdeaCreate(ApiModel):
     project_id: StrictStr | None = None
     title: RequiredText
@@ -110,6 +116,10 @@ class IdeaCreate(ApiModel):
     repository_remote_url: StrictStr | None = None
     github_issue_url: StrictStr | None = None
     assignee: StrictStr | None = None
+    priority: OptionalPriority = None
+    # When the task should be done, and the real deadline after which it is too late.
+    due_at: OptionalTimestamp = None
+    closes_at: OptionalTimestamp = None
 
 
 class ReadinessRequest(ApiModel):
@@ -129,6 +139,10 @@ class IdeaUpdate(ApiModel):
     github_issue_url: StrictStr | None = None
     # Free text naming whoever holds the task; an empty string releases it.
     assignee: StrictStr | None = None
+    priority: OptionalPriority = None
+    # When the task should be done, and the real deadline after which it is too late.
+    due_at: OptionalTimestamp = None
+    closes_at: OptionalTimestamp = None
     status: Status | None = None
     # True puts the task on the board, false removes its card.
     on_board: StrictBool | None = None
@@ -173,6 +187,8 @@ class BoardCardUpdate(ApiModel):
     suggested_pr_body: StrictStr | None = Field(
         default=None, validation_alias=AliasChoices("prBody", "suggestedPrBody")
     )
+    # When a done card was done; moving a card to done sets it to now.
+    completed_at: AwareDatetime | None = None
     expected_updated_at: RequiredText | None = None
 
 

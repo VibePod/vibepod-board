@@ -10,7 +10,7 @@ from sqlmodel import SQLModel
 
 from vibepod_board.db import migrate
 
-HEAD = "0025"
+HEAD = "0026"
 LEGACY_SCHEMA = (Path(__file__).parent / "legacy_schema.sql").read_text()
 # The first TS schema, before repository, readiness and dependency support.
 ORIGINAL_SCHEMA = LEGACY_SCHEMA.split("alter table board_cards add column", 1)[0]
@@ -638,4 +638,44 @@ def test_0022_leaves_existing_tokens_with_the_admin_and_removes_a_users_tokens_w
     assert [tuple(row) for row in after] == [("t1",)]
     assert "owner_user_id" in column_names(empty_db, "oauth_requests")
     assert schema_diff(empty_db) == []
+    assert revision(empty_db) == HEAD
+
+
+def test_0026_dates_done_cards_by_the_closest_moment_on_record(empty_db: Engine) -> None:
+    from alembic import command
+
+    from vibepod_board.db import alembic_config
+
+    config = alembic_config()
+    with empty_db.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0025")
+        connection.execute(
+            text(
+                "insert into projects (id, key, title, created_at, updated_at) "
+                "values ('p1', 'APP', 'App', now(), now())"
+            )
+        )
+        connection.execute(
+            text(
+                "insert into board_cards (id, project_id, title, column_name, archived_at, "
+                "created_at, updated_at) values "
+                "('open', 'p1', 'Open', 'review', null, '2026-11-01Z', '2026-11-02Z'), "
+                "('done', 'p1', 'Done', 'done', null, '2026-11-01Z', '2026-11-03Z'), "
+                "('archived', 'p1', 'Archived', 'done', '2026-11-04Z', '2026-11-01Z', "
+                "'2026-11-05Z')"
+            )
+        )
+
+    migrate(empty_db)
+
+    with empty_db.connect() as connection:
+        rows = connection.execute(
+            text("select id, completed_at at time zone 'UTC' from board_cards order by id")
+        ).all()
+    assert [(card, str(at)[:10]) for card, at in rows] == [
+        ("archived", "2026-11-04"),
+        ("done", "2026-11-03"),
+        ("open", "None"),
+    ]
     assert revision(empty_db) == HEAD
