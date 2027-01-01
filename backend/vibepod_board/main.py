@@ -201,7 +201,7 @@ def create_app(
     # Tests swap in an httpx.MockTransport; None talks to api.github.com.
     app.state.github_transport = github_transport
     app.state.sessions = sessions or SessionManager(
-        settings.admin_username, settings.admin_password
+        settings.admin_username, settings.admin_password, settings.login_days
     )
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(

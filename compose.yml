@@ -15,6 +15,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-vibepod}:${POSTGRES_PASSWORD:-vibepod}@postgres:5432/${POSTGRES_DB:-vibepod_board}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-password}
+      LOGIN_DAYS: ${LOGIN_DAYS:-30}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
     networks:

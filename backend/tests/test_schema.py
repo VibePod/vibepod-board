@@ -10,7 +10,7 @@ from sqlmodel import SQLModel
 
 from vibepod_board.db import migrate
 
-HEAD = "0022"
+HEAD = "0025"
 LEGACY_SCHEMA = (Path(__file__).parent / "legacy_schema.sql").read_text()
 # The first TS schema, before repository, readiness and dependency support.
 ORIGINAL_SCHEMA = LEGACY_SCHEMA.split("alter table board_cards add column", 1)[0]
@@ -44,6 +44,7 @@ def test_creates_board_and_token_tables(db: Engine) -> None:
         "documents",
         "idea_readiness_events",
         "ideas",
+        "login_sessions",
         "oauth_clients",
         "oauth_requests",
         "projects",

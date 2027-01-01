@@ -43,7 +43,7 @@ def update_user(
     changes = body.model_dump(exclude_unset=True, by_alias=False)
     item = users.update_user(session, user_id, **changes)
     if not item.active:
-        sessions.end_user_sessions(user_id)
+        sessions.end_user_sessions(session, user_id)
     return Item(item=item)
 
 
@@ -54,7 +54,7 @@ def reset_password(
     """Replaces the password with a new temporary one, returned this once, and signs the
     user out. The old password stops working at once."""
     credentials = users.reset_password(session, user_id)
-    sessions.end_user_sessions(user_id)
+    sessions.end_user_sessions(session, user_id)
     return credentials
 
 
@@ -64,5 +64,5 @@ def delete_user(
 ) -> DeletedUser:
     """Deletes the user for good. Tasks and comments they wrote stay."""
     deleted = users.delete_user(session, user_id)
-    sessions.end_user_sessions(user_id)
+    sessions.end_user_sessions(session, user_id)
     return deleted
