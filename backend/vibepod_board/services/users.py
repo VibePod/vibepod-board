@@ -191,6 +191,11 @@ def signed_in(session: Session, user_id: str) -> SignedInUser | None:
     return _signed_in(session, row)
 
 
+def active_user(session: Session, username: str) -> SignedInUser | None:
+    row = _find(session, UserRow.username == normalize_username(username))
+    return _signed_in(session, row) if row is not None and row.active else None
+
+
 @transactional
 def change_password(session: Session, user_id: str, current: str, new: str) -> None:
     """Sets the password the user chose and ends the duty to change it."""

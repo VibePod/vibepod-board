@@ -123,25 +123,9 @@ def board_columns(
     return BoardColumns(**grouped)
 
 
-def ensure_card(session: Session, idea: IdeaRow, timestamp: datetime | None = None) -> BoardCardRow:
-    """Creates the idea's card, or refreshes it from the idea when it already exists. An
-    archived card stays archived."""
-    timestamp = timestamp or now()
-    existing = session.exec(select(BoardCardRow).where(BoardCardRow.idea_id == idea.id)).first()
-    if existing:
-        _mirror_holder(session, existing, idea, timestamp, None, holder_changed=False)
-        existing.title = idea.title
-        existing.details = card_details_for_idea(idea)
-        existing.labels = list(idea.labels)
-        existing.repository_local_path = idea.repository_local_path
-        existing.repository_remote_url = idea.repository_remote_url
-        existing.github_issue_url = idea.github_issue_url
-        existing.github_issue_number = idea.github_issue_number
-        existing.updated_at = timestamp
-        session.flush()
-        return existing
-
-    card = BoardCardRow(
+def card_for(idea: IdeaRow, timestamp: datetime) -> BoardCardRow:
+    """A new card of the task, in the first column. It is not stored yet."""
+    return BoardCardRow(
         id=new_id(),
         project_id=idea.project_id,
         idea_id=idea.id,
@@ -160,6 +144,27 @@ def ensure_card(session: Session, idea: IdeaRow, timestamp: datetime | None = No
         created_at=timestamp,
         updated_at=timestamp,
     )
+
+
+def ensure_card(session: Session, idea: IdeaRow, timestamp: datetime | None = None) -> BoardCardRow:
+    """Creates the idea's card, or refreshes it from the idea when it already exists. An
+    archived card stays archived."""
+    timestamp = timestamp or now()
+    existing = session.exec(select(BoardCardRow).where(BoardCardRow.idea_id == idea.id)).first()
+    if existing:
+        _mirror_holder(session, existing, idea, timestamp, None, holder_changed=False)
+        existing.title = idea.title
+        existing.details = card_details_for_idea(idea)
+        existing.labels = list(idea.labels)
+        existing.repository_local_path = idea.repository_local_path
+        existing.repository_remote_url = idea.repository_remote_url
+        existing.github_issue_url = idea.github_issue_url
+        existing.github_issue_number = idea.github_issue_number
+        existing.updated_at = timestamp
+        session.flush()
+        return existing
+
+    card = card_for(idea, timestamp)
     session.add(card)
     session.flush()
     add_activity(session, "board.created", f"Created board card: {card.title}", timestamp)

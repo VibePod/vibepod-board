@@ -731,6 +731,37 @@ Days and weeks follow your time zone. A period has 14 days and ends on a Saturda
 
 The writes take several `items` and apply all of them or none, so "2 is done, 14 is in progress" is one call. Dates may leave out the time and the offset; they are then read in your time zone. A token works on the plan of its owner, as far as its projects reach. The plan is not part of a project export; replacing a project by an import keeps the places of its tasks.
 
+### Moving from Trello
+
+A Trello board can be imported into a [simple](#simple-projects) project, and the list a card is in gives its task a place in the plan. Choose your personal project and your time zone first. Then export the board in Trello (**Menu → Print, export, and share → Export as JSON**) and run:
+
+```bash
+docker compose exec -T board python -m vibepod_board.import_trello < frogs.json
+```
+
+This only shows what would become of each list. With `--write` it happens, all of it or nothing.
+
+| Trello list | Place | Its cards become |
+| --- | --- | --- |
+| `… BIG 3 …`, `… BIG 5 …` | `big3`, `big5` | BIG 3 and BIG 5, from the top. What does not fit is for this week |
+| `Doing` | `doing` | This week, in Doing |
+| `This week`, `Next week` | `this_week`, `next_week` | The same |
+| `Next` | `next` | Later if they have a date, because they come up by it, otherwise next week |
+| `Later`, `Backlog` | `later` | Later |
+| `Low hanging fruits` | `quick` | Later, with the label `quick` |
+| `Done …` | `done` | Finished tasks |
+| | `skip` | Nothing |
+
+`--list "Nice to have=later"` gives any other list a place, or one of these another; `*` in the name stands for any text, as in `--list "* 2023=done"`. Cards in a list without a place stay out, and so do archived ones.
+
+- `[A] Write the talk` becomes "Write the talk" with the priority A. Due date, labels, attachments and the age of the card stay, and checklists become steps. Comments and members are not imported.
+- The **day a card was done** is when it was moved into its list. Trello exports only the last 1,000 actions of a board, so for older cards it is a guess: the last change of the card, but no later than the day the list is named after, as in `Done (12 Dec)` or `Dec 2026`. If you put cards named only after a day (`18.10.2026`) above the ones done on it, that day counts. Tasks done before the current period are archived at once.
+- The task ends with a link to its card. A card whose link is on the board already is skipped, so the import can be repeated for new cards.
+- A card that only reminds you of a task in another project need not become a second one: `--task https://trello.com/c/AbCdEf12=PC-80` gives that task the place of the card instead. Cards that name such a task are listed.
+- `--project KEY` takes another project than your personal one, and `--user NAME` plans for that user instead of the admin.
+
+An old board with hundreds of finished cards is best imported into a project of its own, which is then [archived](#archiving-projects). **Done** still shows what you finished, and the other lists stay short.
+
 ## Deleting Tasks
 
 **Delete** in the task view or the Edit Task dialog removes a task for good after a confirmation (also `DELETE /api/ideas/:id` and the `delete_idea` MCP tool, both limited to the caller's projects). Its board card, dependency links and readiness history go with it, documents stop linking to it, and tasks that depended on it lose that dependency. A linked GitHub issue is not touched, and task numbers are never reused. To reject work but keep the record, set the task's status to **Denied** instead.
