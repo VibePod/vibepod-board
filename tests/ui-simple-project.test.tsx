@@ -152,7 +152,22 @@ describe("a simple project", () => {
       .map((heading) => heading.textContent);
     expect(columns).toEqual(["To do", "Water the plants", "Doing", "Done"]);
     expect(screen.queryByLabelText("Plan all ready tasks")).toBeNull();
+    // Planned is for agents, so a card can't go there either.
+    expect(screen.queryByLabelText("Plan Water the plants")).toBeNull();
     expect(screen.queryByText(/workers?/i)).toBeNull();
+  });
+
+  it("leaves reviews and pull requests out of the task view", async () => {
+    await open("/projects/project-1/board");
+    await userEvent.click(await screen.findByText("Water the plants"));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("To do")).toBeTruthy();
+    expect(within(dialog).queryByText(/approvals/i)).toBeNull();
+    expect(within(dialog).queryByText(/pull request/i)).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: /PR|^Plan/ }),
+    ).toBeNull();
   });
 
   it("offers no refinement in the task form and creates the task once", async () => {

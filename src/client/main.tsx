@@ -3029,12 +3029,11 @@ const App = () => {
                             </Badge>
                           )}
                         </Box>
-                        {isSimpleProject(selectedProject) && linkedCard ? (
-                          <Badge variant="light" color="gray" size="sm">
-                            {columnLabel(selectedProject, linkedCard.column)}
-                          </Badge>
-                        ) : (
-                          statusBadge(taskCard.status, "sm")
+                        {stateBadge(
+                          selectedProject,
+                          taskCard.status,
+                          linkedCard,
+                          "sm",
                         )}
                       </Group>
                     </Box>
@@ -3624,28 +3623,31 @@ const App = () => {
                                     Request changes
                                   </Button>
                                 )}
-                                {column === "ready" && (
-                                  <Button
-                                    type="button"
-                                    variant="subtle"
-                                    color="blue"
-                                    size="compact-xs"
-                                    mr="auto"
-                                    leftSection={<Send size={12} aria-hidden />}
-                                    aria-label={`Plan ${card.title}`}
-                                    disabled={planningCardIds.has(card.id)}
-                                    loading={planningCardIds.has(card.id)}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      void planCard(card);
-                                    }}
-                                    onKeyDown={(event) =>
-                                      event.stopPropagation()
-                                    }
-                                  >
-                                    Plan
-                                  </Button>
-                                )}
+                                {column === "ready" &&
+                                  !isSimpleProject(selectedProject) && (
+                                    <Button
+                                      type="button"
+                                      variant="subtle"
+                                      color="blue"
+                                      size="compact-xs"
+                                      mr="auto"
+                                      leftSection={
+                                        <Send size={12} aria-hidden />
+                                      }
+                                      aria-label={`Plan ${card.title}`}
+                                      disabled={planningCardIds.has(card.id)}
+                                      loading={planningCardIds.has(card.id)}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        void planCard(card);
+                                      }}
+                                      onKeyDown={(event) =>
+                                        event.stopPropagation()
+                                      }
+                                    >
+                                      Plan
+                                    </Button>
+                                  )}
                                 {column === "done" && (
                                   <Button
                                     type="button"
@@ -4007,7 +4009,7 @@ const App = () => {
               </Badge>
               <Group align="flex-start" justify="space-between" gap="md">
                 <Title order={2}>{taskOverview.title}</Title>
-                {statusBadge(taskOverview.status)}
+                {stateBadge(taskViewProject, taskOverview.status, taskViewCard)}
               </Group>
               <TaskDateBadges
                 priority={taskViewIdea.priority}
@@ -4037,16 +4039,19 @@ const App = () => {
               )}
             </Stack>
 
-            {taskViewCard && !isTaskViewArchived && (
-              <PullRequestPanel
-                key={taskViewCard.id}
-                card={taskViewCard}
-                enabled={githubStatus?.enabled ?? false}
-                onChange={async () => {
-                  await loadState();
-                }}
-              />
-            )}
+            {taskViewCard &&
+              !isTaskViewArchived &&
+              (!isSimpleProject(taskViewProject) ||
+                hasPullRequest(taskViewCard)) && (
+                <PullRequestPanel
+                  key={taskViewCard.id}
+                  card={taskViewCard}
+                  enabled={githubStatus?.enabled ?? false}
+                  onChange={async () => {
+                    await loadState();
+                  }}
+                />
+              )}
 
             {taskViewCard?.question && (
               <Alert
@@ -4190,7 +4195,7 @@ const App = () => {
               </Paper>
             )}
             {taskViewCard &&
-              (!isTaskViewArchived ||
+              ((!isTaskViewArchived && !isSimpleProject(taskViewProject)) ||
                 taskViewCard.suggestedPrTitle ||
                 taskViewCard.suggestedPrBody) && (
                 <SuggestedPullRequest
@@ -4252,13 +4257,15 @@ const App = () => {
 
             {/* A runner reports after moving the card, so what the workers do reloads too,
                 and so does every board load. */}
-            <TaskReviews
-              cardId={taskViewCard?.id ?? taskViewIdea.id}
-              reloadKey={`${taskViewCard?.updatedAt}|${loadCount}`}
-              onChanged={async () => {
-                await loadState();
-              }}
-            />
+            {!isSimpleProject(taskViewProject) && (
+              <TaskReviews
+                cardId={taskViewCard?.id ?? taskViewIdea.id}
+                reloadKey={`${taskViewCard?.updatedAt}|${loadCount}`}
+                onChanged={async () => {
+                  await loadState();
+                }}
+              />
+            )}
             <TaskRuns
               ideaId={taskViewIdea.id}
               reloadKey={`${taskViewCard?.updatedAt}|${workerActivitySignature(workers)}|${loadCount}`}
@@ -5255,6 +5262,21 @@ const statusBadge = (status: IdeaStatus, size: "sm" | "md" = "md") => (
     {status}
   </Badge>
 );
+
+/** How far a task is: its column in a simple project, which knows no refinement. */
+const stateBadge = (
+  project: Project | null | undefined,
+  status: IdeaStatus,
+  card: BoardCard | null | undefined,
+  size: "sm" | "md" = "md",
+) =>
+  isSimpleProject(project) && card ? (
+    <Badge variant="light" color="gray" size={size}>
+      {columnLabel(project, card.column)}
+    </Badge>
+  ) : (
+    statusBadge(status, size)
+  );
 
 const labelBadges = (labels: string[], size: "xs" | "sm" = "sm"): ReactNode =>
   labels.length > 0 ? (
