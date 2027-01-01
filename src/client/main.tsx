@@ -159,6 +159,7 @@ import {
   MarkdownPreview,
 } from "./MarkdownField.js";
 import type { MarkdownFieldMode } from "./markdownField.js";
+import { LinkedNotes, NoteTasks } from "./NoteLinks.js";
 import {
   formatNavigationPath,
   formatNavigationUrl,
@@ -167,6 +168,12 @@ import {
   parseBoardSearch,
   parseNavigationPath,
 } from "./navigation.js";
+import {
+  noteAddress,
+  notesOfTask,
+  noteTaskOptions,
+  tasksOfNote,
+} from "./noteLinkUtils.js";
 import { PasswordChangeForm } from "./PasswordChange.js";
 import {
   PlanReadyDialog,
@@ -225,6 +232,7 @@ import {
 } from "./tokenPermissions.js";
 import { formatTokenProjectLabel } from "./tokenProjects.js";
 import { UsersDialog } from "./Users.js";
+import { useOpenNotes } from "./useOpenNotes.js";
 import { WorkerActivity, WorkersIndicator } from "./Workers.js";
 import {
   workerActivitySignature,
@@ -286,7 +294,7 @@ type NoteDraft = {
   title: string;
   kind: DocumentKind;
   content: string;
-  linkedIdeaId: string;
+  linkedIdeaIds: string[];
 };
 
 type TaskModalState = {
@@ -385,7 +393,7 @@ const emptyNoteDraft = (): NoteDraft => ({
   title: "",
   kind: "notes",
   content: "",
-  linkedIdeaId: "",
+  linkedIdeaIds: [],
 });
 
 const emptyLoginDraft = (): LoginDraft => ({
@@ -479,8 +487,10 @@ const App = () => {
   const [descriptionMode, setDescriptionMode] =
     useState<MarkdownFieldMode>("edit");
   const [criteriaMode, setCriteriaMode] = useState<MarkdownFieldMode>("edit");
-  // Notes start collapsed; ids of the notes the user has expanded.
-  const [openNoteIds, setOpenNoteIds] = useState<string[]>([]);
+  const { openNoteIds, setOpenNoteIds, showNote } = useOpenNotes(
+    activeView === "documents",
+    state.documents,
+  );
   const [taskViewModal, setTaskViewModal] = useState<TaskViewModalState | null>(
     null,
   );
@@ -1709,14 +1719,15 @@ const App = () => {
   };
 
   /** Every close path routes through here, so unsaved edits are never dropped silently. */
-  const closeTaskModal = () => {
+  const closeTaskModal = (): boolean => {
     if (
       hasTaskModalChanges() &&
       !window.confirm("Discard unsaved changes to this task?")
     ) {
-      return;
+      return false;
     }
     setTaskModal(null);
+    return true;
   };
 
   const saveTaskWithoutClose = async (event: FormEvent) => {
@@ -1796,9 +1807,21 @@ const App = () => {
         title: document.title,
         kind: document.kind,
         content: document.content,
-        linkedIdeaId: document.linkedIdeaIds[0] ?? "",
+        linkedIdeaIds: document.linkedIdeaIds,
       },
     });
+  };
+
+  /** Leaves the task view for the project's notes, with this one unfolded. */
+  const openNote = (note: PlanDocument) => {
+    setTaskViewModal(null);
+    const address = noteAddress(note);
+    if (`${currentUrl()}${window.location.hash}` !== address) {
+      // Names the note, so that it can be copied, reloaded and gone back to.
+      window.history.pushState(null, "", address);
+    }
+    navigateTo({ activeView: "documents", selectedProjectId: note.projectId });
+    showNote(note.id);
   };
 
   const updateNoteDraft = (patch: Partial<NoteDraft>) => {
@@ -1836,6 +1859,16 @@ const App = () => {
       const idea = state.ideas.find((item) => item.id === ideaId);
       if (idea) openEditTask(idea);
     }
+  };
+
+  /** A task linked to a note. One of another project opens over there, since the
+   * task dialog offers the labels and the dependencies of the open project. */
+  const openLinkedTask = (ideaId: string) => {
+    const idea = state.ideas.find((item) => item.id === ideaId);
+    if (idea && idea.projectId !== selectedProjectId) {
+      navigateTo({ activeView: "ideas", selectedProjectId: idea.projectId });
+    }
+    openTaskById(ideaId);
   };
 
   const pauseAutomation = async (reason: string) => {
@@ -2293,9 +2326,7 @@ const App = () => {
       title: noteModal.draft.title,
       content: noteModal.draft.content,
       kind: noteModal.draft.kind,
-      linkedIdeaIds: noteModal.draft.linkedIdeaId
-        ? [noteModal.draft.linkedIdeaId]
-        : [],
+      linkedIdeaIds: noteModal.draft.linkedIdeaIds,
     };
 
     if (noteModal.mode === "create") {
@@ -3665,6 +3696,7 @@ const App = () => {
                 {projectDocuments.map((document) => (
                   <Accordion.Item
                     className="item document"
+                    id={document.id}
                     value={document.id}
                     key={document.id}
                   >
@@ -3688,6 +3720,11 @@ const App = () => {
                         <MarkdownPreview
                           value={document.content}
                           emptyText="No note content yet."
+                        />
+                        <NoteTasks
+                          tasks={tasksOfNote(document, state.ideas)}
+                          projects={state.projects}
+                          onOpen={openLinkedTask}
                         />
                         <Group gap="xs">
                           <Button
@@ -4164,6 +4201,11 @@ const App = () => {
               </Paper>
             )}
 
+            <LinkedNotes
+              notes={notesOfTask(taskViewIdea.id, state.documents)}
+              onOpen={openNote}
+            />
+
             {/* A runner reports after moving the card, so what the workers do reloads too,
                 and so does every board load. */}
             <TaskReviews
@@ -4597,6 +4639,14 @@ const App = () => {
                   minRows={7}
                 />
               </MarkdownField>
+              {taskModal.draft.id && (
+                <LinkedNotes
+                  notes={notesOfTask(taskModal.draft.id, state.documents)}
+                  onOpen={(note) => {
+                    if (closeTaskModal()) openNote(note);
+                  }}
+                />
+              )}
               <Group justify="flex-end" gap="sm">
                 {taskModal.mode === "edit" &&
                   taskModal.draft.id &&
@@ -4682,19 +4732,21 @@ const App = () => {
                   label: kind,
                 }))}
               />
-              <Select
-                label="Linked Task"
-                value={noteModal.draft.linkedIdeaId}
-                onChange={(value) =>
-                  updateNoteDraft({ linkedIdeaId: value ?? "" })
-                }
-                data={[
-                  { value: "", label: "None" },
-                  ...projectIdeas.map((idea) => ({
-                    value: idea.id,
-                    label: idea.title,
-                  })),
-                ]}
+              <MultiSelect
+                label="Linked Tasks"
+                value={noteModal.draft.linkedIdeaIds}
+                onChange={(linkedIdeaIds) => updateNoteDraft({ linkedIdeaIds })}
+                data={noteTaskOptions(
+                  noteModal.draft.linkedIdeaIds,
+                  projectIdeas,
+                  state.ideas,
+                  state.projects,
+                )}
+                placeholder="Search tasks"
+                limit={50}
+                searchable
+                clearable
+                hidePickedOptions
               />
               <Textarea
                 label="Content"
