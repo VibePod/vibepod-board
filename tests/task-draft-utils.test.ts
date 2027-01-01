@@ -37,6 +37,9 @@ describe("task draft utilities", () => {
       repositoryRemoteUrl: "",
       githubIssueUrl: "",
       assignee: "",
+      priority: "",
+      dueAt: "",
+      closesAt: "",
       status: "idea",
     });
   });
@@ -81,6 +84,9 @@ describe("task draft utilities", () => {
         repositoryRemoteUrl: "git@github.com:vibepod/vibepod-board.git",
         githubIssueUrl: " https://github.com/vibepod/vibepod-board/issues/9 ",
         assignee: "Claude::Subagent101::Worktree12",
+        priority: "",
+        dueAt: "",
+        closesAt: "",
         status: "ready",
       }),
     ).toEqual({
@@ -97,6 +103,9 @@ describe("task draft utilities", () => {
       repositoryRemoteUrl: "git@github.com:vibepod/vibepod-board.git",
       githubIssueUrl: "https://github.com/vibepod/vibepod-board/issues/9",
       assignee: "Claude::Subagent101::Worktree12",
+      priority: "",
+      dueAt: "",
+      closesAt: "",
     });
   });
 

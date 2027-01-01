@@ -186,6 +186,7 @@ import {
 } from "./projectTransfer.js";
 import { githubRepositoryLink } from "./repositoryUtils.js";
 import { Sidebar } from "./Sidebar.js";
+import { TaskDateBadges, TaskDateFields } from "./TaskDates.js";
 import { TaskGraph } from "./TaskGraph.js";
 import { TaskHistory } from "./TaskHistory.js";
 import { TaskReviews } from "./TaskReviews.js";
@@ -1704,7 +1705,10 @@ const App = () => {
       draft.repositoryLocalPath !== baseline.repositoryLocalPath ||
       draft.repositoryRemoteUrl !== baseline.repositoryRemoteUrl ||
       draft.githubIssueUrl !== baseline.githubIssueUrl ||
-      draft.assignee !== baseline.assignee
+      draft.assignee !== baseline.assignee ||
+      draft.priority !== baseline.priority ||
+      draft.dueAt !== baseline.dueAt ||
+      draft.closesAt !== baseline.closesAt
     );
   };
 
@@ -2810,6 +2814,8 @@ const App = () => {
                   data={[
                     { value: "created_desc", label: "Latest added" },
                     { value: "updated_desc", label: "Recently updated" },
+                    { value: "due_asc", label: "Due first" },
+                    { value: "priority_asc", label: "Priority" },
                     { value: "title_asc", label: "Title A-Z" },
                     { value: "status_asc", label: "Status" },
                     { value: "rating_desc", label: "Rating" },
@@ -2933,6 +2939,12 @@ const App = () => {
                             {githubIssueBadge(idea)}
                             {linkedCard && pullRequestBadge(linkedCard)}
                           </Group>
+                          <TaskDateBadges
+                            priority={idea.priority}
+                            dueAt={idea.dueAt}
+                            closesAt={idea.closesAt}
+                            completedAt={linkedCard?.completedAt}
+                          />
                           {labelBadges(taskCard.labels)}
                           {idea.assignee && (
                             <Badge
@@ -3300,6 +3312,13 @@ const App = () => {
                                 {blockedBadge(card.blockedBy.length)}
                               </Group>
                             )}
+                            <TaskDateBadges
+                              priority={card.priority}
+                              dueAt={card.dueAt}
+                              closesAt={card.closesAt}
+                              completedAt={card.completedAt}
+                              size="xs"
+                            />
                             {labelBadges(card.labels, "xs")}
                             {card.question ? (
                               <Stack className="board-card-needs-input" gap={4}>
@@ -3929,6 +3948,12 @@ const App = () => {
                 <Title order={2}>{taskOverview.title}</Title>
                 {statusBadge(taskOverview.status)}
               </Group>
+              <TaskDateBadges
+                priority={taskViewIdea.priority}
+                dueAt={taskViewIdea.dueAt}
+                closesAt={taskViewIdea.closesAt}
+                completedAt={taskViewCard?.completedAt}
+              />
               {labelBadges(taskOverview.labels)}
               {isTaskViewArchived && taskViewCard?.archivedAt ? (
                 <Group gap="xs">
@@ -4502,6 +4527,10 @@ const App = () => {
                   splitChars={[","]}
                 />
               </SimpleGrid>
+              <TaskDateFields
+                draft={taskModal.draft}
+                onChange={updateTaskDraft}
+              />
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                 <TextInput
                   label="Repository Local Path"

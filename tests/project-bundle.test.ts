@@ -237,6 +237,33 @@ describe("project bundle validation", () => {
     }
   });
 
+  it("accepts priorities and dates from version 6 on", () => {
+    const dated = (bundleVersion: 5 | 6, column: "done" | "review") => {
+      const bundle = validBundle();
+      return {
+        ...bundle,
+        bundleVersion,
+        ideas: [
+          { ...bundle.ideas[0], priority: "A", dueAt: timestamp },
+          ...bundle.ideas.slice(1),
+        ],
+        boardCards: [
+          { ...bundle.boardCards[0], column, completedAt: timestamp },
+        ],
+      };
+    };
+
+    const parsed = parseProjectBundle(dated(6, "done"));
+    expect(parsed.ideas[0]).toMatchObject({ priority: "A", dueAt: timestamp });
+    expect(parsed.boardCards[0].completedAt).toBe(timestamp);
+    expect(() => parseProjectBundle(dated(5, "done"))).toThrow(
+      "Priorities and dates require bundleVersion 6",
+    );
+    expect(() => parseProjectBundle(dated(6, "review"))).toThrow(
+      "Completed board card must be in done",
+    );
+  });
+
   it("accepts archived board cards in version 3 bundles only", () => {
     const archived = (bundleVersion: 1 | 2 | 3, column: "done" | "review") => {
       const bundle = validBundle();

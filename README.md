@@ -660,6 +660,18 @@ such as a Claude and a Codex one, can review the same task at once.
   commit. The history records `review_started`, `approved`, `rework_requested` and
   `review_ended` events with the reviewer and the commit.
 
+## Priority and Dates
+
+A task can have a priority and two dates. All three are optional.
+
+- **Priority** (`priority`): `A`, `B` or `C`.
+- **Do by** (`dueAt`): when you want to have it done. The board shows how late it is once that has passed.
+- **Closes** (`closesAt`): the real deadline, after which it is too late, when that is a different one. A call for papers can be planned for Wednesday and close on Friday.
+
+They are set in the task dialog, with `POST`/`PATCH /api/ideas`, or with the `create_idea` and `update_idea` MCP tools. Dates are ISO timestamps with a UTC offset, and an empty string clears a field. The task list can be sorted by either. Board cards show the values of their task.
+
+A card that reaches **Done** records when in `completedAt`, and forgets it when it leaves Done again. Work that was finished earlier can carry its own date: send `completedAt` with `PATCH /api/board/:id` or `update_board_card`. Cards that were done before the board recorded this have the time they were archived, or last changed.
+
 ## Deleting Tasks
 
 **Delete** in the task view or the Edit Task dialog removes a task for good after a confirmation (also `DELETE /api/ideas/:id` and the `delete_idea` MCP tool, both limited to the caller's projects). Its board card, dependency links and readiness history go with it, documents stop linking to it, and tasks that depended on it lose that dependency. A linked GitHub issue is not touched, and task numbers are never reused. To reject work but keep the record, set the task's status to **Denied** instead.

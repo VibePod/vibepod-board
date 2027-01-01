@@ -6,6 +6,7 @@ import {
   documentKinds,
   ideaStatuses,
   type ProjectBundle,
+  taskPriorities,
 } from "./types.js";
 
 const timestampSchema = z.string().datetime({ offset: true });
@@ -56,6 +57,9 @@ const ideaSchema = z
     repositoryLocalPath: optionalTextSchema,
     repositoryRemoteUrl: optionalTextSchema,
     assignee: optionalTextSchema,
+    priority: z.enum(taskPriorities).optional(),
+    dueAt: timestampSchema.optional(),
+    closesAt: timestampSchema.optional(),
     readinessScore: optionalReadinessScoreSchema,
     readinessReason: optionalTextSchema,
     readinessEvaluatedAt: timestampSchema.optional(),
@@ -96,6 +100,7 @@ const boardCardSchema = z
     readinessScore: optionalReadinessScoreSchema,
     readinessReason: optionalTextSchema,
     readinessEvaluatedAt: timestampSchema.optional(),
+    completedAt: timestampSchema.optional(),
     archivedAt: timestampSchema.optional(),
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
@@ -172,6 +177,9 @@ const suggestedPullRequestFields = [
   "suggestedPrAt",
 ] as const;
 
+/** Fields added by bundle version 6. */
+const taskDateFields = ["priority", "dueAt", "closesAt"] as const;
+
 /** Fields added by bundle version 2. */
 const githubSyncFields = [
   "githubRepository",
@@ -215,7 +223,27 @@ const validateRelationships = (bundle: ProjectBundle, ctx: z.RefinementCtx) => {
       }
     });
   }
+  if (bundle.bundleVersion < 6) {
+    const dated =
+      bundle.ideas.some((idea) =>
+        taskDateFields.some((field) => idea[field] !== undefined),
+      ) || bundle.boardCards.some((card) => card.completedAt !== undefined);
+    if (dated) {
+      addIssue(
+        ctx,
+        ["bundleVersion"],
+        "Priorities and dates require bundleVersion 6",
+      );
+    }
+  }
   bundle.boardCards.forEach((card, index) => {
+    if (card.completedAt !== undefined && card.column !== "done") {
+      addIssue(
+        ctx,
+        ["boardCards", index, "column"],
+        `Completed board card must be in done: ${card.id}`,
+      );
+    }
     if (
       bundle.bundleVersion < 4 &&
       pullRequestFields.some((field) => card[field] !== undefined)
@@ -355,6 +383,7 @@ export const projectBundleSchema = z
       z.literal(3),
       z.literal(4),
       z.literal(5),
+      z.literal(6),
     ]),
     exportedAt: timestampSchema,
     project: projectSchema,

@@ -9,6 +9,9 @@ export const boardColumns = [
 ] as const;
 export const documentKinds = ["execution_plan", "design", "notes"] as const;
 
+export const taskPriorities = ["A", "B", "C"] as const;
+export type TaskPriority = (typeof taskPriorities)[number];
+
 export type IdeaStatus = (typeof ideaStatuses)[number];
 export type BoardColumn = (typeof boardColumns)[number];
 export type DocumentKind = (typeof documentKinds)[number];
@@ -68,6 +71,11 @@ export type Idea = {
    * itself, such as `Claude::Subagent101::Worktree12`. No format is enforced.
    */
   assignee?: string;
+  priority?: TaskPriority;
+  /** When its owner wants to have it done. */
+  dueAt?: string;
+  /** The real deadline, after which it is too late. */
+  closesAt?: string;
   readinessScore?: number;
   readinessReason?: string;
   readinessEvaluatedAt?: string;
@@ -107,6 +115,12 @@ export type BoardCard = {
   blockedBy: string[];
   /** Mirrors the linked task's assignee; see `Idea.assignee`. */
   assignee?: string;
+  /** Read from the linked task. */
+  priority?: TaskPriority;
+  dueAt?: string;
+  closesAt?: string;
+  /** When the card came to done; only done cards have it. */
+  completedAt?: string;
   readinessScore?: number;
   readinessReason?: string;
   readinessEvaluatedAt?: string;
@@ -310,7 +324,7 @@ export type ProjectBundle = {
    * requests on board cards, 5 suggested pull requests on board cards; older
    * bundles are still accepted.
    */
-  bundleVersion: 1 | 2 | 3 | 4 | 5;
+  bundleVersion: 1 | 2 | 3 | 4 | 5 | 6;
   exportedAt: string;
   project: Project;
   ideas: Idea[];
@@ -352,6 +366,9 @@ export type CreateIdeaInput = {
   repositoryLocalPath?: string;
   repositoryRemoteUrl?: string;
   assignee?: string;
+  priority?: TaskPriority | "";
+  dueAt?: string;
+  closesAt?: string;
 };
 
 export type UpdateIdeaInput = Partial<
@@ -368,9 +385,13 @@ export type UpdateIdeaInput = Partial<
     | "repositoryRemoteUrl"
     | "githubIssueUrl"
     | "assignee"
+    | "dueAt"
+    | "closesAt"
   >
 > &
   ConcurrencyGuard & {
+    /** An empty string clears it, as it clears a date. */
+    priority?: TaskPriority | "";
     /** True puts the task on the board, false removes its card. */
     onBoard?: boolean;
     /** Records a readiness score in the same write. */
@@ -396,6 +417,7 @@ export type UpdateBoardCardInput = Partial<
     | "repositoryLocalPath"
     | "repositoryRemoteUrl"
     | "assignee"
+    | "completedAt"
   >
 > &
   ConcurrencyGuard;
