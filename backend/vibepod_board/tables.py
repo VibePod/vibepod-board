@@ -474,6 +474,20 @@ class UserRow(SQLModel, table=True):
     password_changed_at: datetime | None = _timestamp(nullable=True)
 
 
+class LoginSessionRow(SQLModel, table=True):
+    """A signed-in browser. It is found by a hash of its cookie; see `auth.SessionManager`."""
+
+    __tablename__ = "login_sessions"
+    __table_args__ = (Index("login_sessions_user_idx", "user_id"),)
+
+    id_hash: str = Field(sa_column=Column(Text, primary_key=True))
+    # Empty for the admin.
+    user_id: str | None = _foreign_key("users.id", "CASCADE", nullable=True)
+    username: str = Field(sa_column=Column(Text, nullable=False))
+    created_at: datetime = _timestamp()
+    last_seen_at: datetime = _timestamp()
+
+
 class UserProjectRow(SQLModel, table=True):
     """A project a user may work in, with full access."""
 

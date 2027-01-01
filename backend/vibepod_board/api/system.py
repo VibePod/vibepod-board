@@ -102,34 +102,43 @@ def login(
 ) -> AuthState:
     """Signs in the admin or a user. `role` says which; `mustChangePassword` is true for a
     user with a temporary password, who can do nothing but `POST /api/auth/password`."""
-    opened = sessions.login(body.username, body.password)
+    opened = sessions.login(session, body.username, body.password)
     if opened is not None:
-        response.headers["Set-Cookie"] = opened.cookie
+        response.headers["Set-Cookie"] = sessions.cookie(opened)
         return _admin_state(opened.username)
     user = users.authenticate(session, body.username, body.password)
     if user is None:
         raise Unauthorized("Invalid username or password")
-    response.headers["Set-Cookie"] = sessions.open_for_user(user.id, user.username).cookie
+    opened = sessions.open_for_user(session, user.id, user.username)
+    response.headers["Set-Cookie"] = sessions.cookie(opened)
     return _user_state(user)
 
 
 @router.post("/auth/logout")
-def logout(response: Response, sessions: SessionsDep, current: LoginDep) -> AuthState:
+def logout(
+    response: Response, sessions: SessionsDep, current: LoginDep, session: SessionDep
+) -> AuthState:
     if current:
-        sessions.logout(current.id)
+        sessions.logout(session, current.id)
     response.headers["Set-Cookie"] = sessions.clear_cookie
     return AuthState(authenticated=False)
 
 
 @router.get("/auth/me")
-def me(current: LoginDep, session: SessionDep) -> AuthState:
+def me(
+    response: Response, sessions: SessionsDep, current: LoginDep, session: SessionDep
+) -> AuthState:
+    """Who is signed in. The board asks whenever it is opened, and the answer sends the
+    session cookie again, so a browser in use stays signed in."""
     if current is None:
         return AuthState(authenticated=False)
     if current.user_id is None:
+        response.headers["Set-Cookie"] = sessions.cookie(current)
         return _admin_state(current.username)
     user = users.signed_in(session, current.user_id)
     if user is None:
         return AuthState(authenticated=False)
+    response.headers["Set-Cookie"] = sessions.cookie(current)
     return _user_state(user)
 
 
@@ -147,7 +156,7 @@ def change_password(
     if user is None:
         raise Unauthorized("Authentication required")
     users.change_password(session, user.id, body.current_password, body.new_password)
-    sessions.end_user_sessions(user.id, keep=current.id)
+    sessions.end_user_sessions(session, user.id, keep=current.id)
     return AuthState(
         authenticated=True, username=user.username, role="user", must_change_password=False
     )

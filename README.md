@@ -200,7 +200,7 @@ The admin is the one account from `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Under *
 - **Reset Password** replaces a user's password with a new temporary one and signs them out. **Deactivate** signs them out and blocks sign-in until the user is activated again. **Delete** removes the account; tasks and comments the user wrote stay.
 - The user list shows each user's last sign-in and whether they still have the temporary password.
 
-Sessions are kept in memory: a restart signs everybody out.
+A browser stays signed in until it signs out, or until it has not been used for 30 days; `LOGIN_DAYS` changes that. Restarting or updating the board signs nobody out. Changing `ADMIN_USERNAME` or `ADMIN_PASSWORD` ends the admin's sessions.
 
 | Route | Who | Does |
 |---|---|---|

@@ -209,21 +209,23 @@ def test_logging_out_ends_a_users_session(client: TestClient, session: Session) 
     assert browser.get("/api/projects").status_code == 401
 
 
-def test_the_sessions_of_one_user_end_together() -> None:
+def test_the_sessions_of_one_user_end_together(session: Session) -> None:
     sessions = SessionManager("admin", "secret")
-    admin = sessions.login("admin", "secret")
-    first = sessions.open_for_user("user-1", "rebecca")
-    second = sessions.open_for_user("user-1", "rebecca")
-    other = sessions.open_for_user("user-2", "jonas")
+    rebecca, _ = temporary_user(session, "rebecca")
+    jonas, _ = temporary_user(session, "jonas")
+    admin = sessions.login(session, "admin", "secret")
+    first = sessions.open_for_user(session, rebecca, "rebecca")
+    second = sessions.open_for_user(session, rebecca, "rebecca")
+    other = sessions.open_for_user(session, jonas, "jonas")
 
-    sessions.end_user_sessions("user-1", keep=second.id)
+    sessions.end_user_sessions(session, rebecca, keep=second.id)
 
     assert admin is not None and admin.user_id is None
-    assert sessions.authenticate(first.id) is None
-    assert sessions.authenticate(second.id) == second
-    assert sessions.authenticate(other.id) == other
-    assert sessions.authenticate(admin.id) == admin
+    assert sessions.authenticate(session, first.id) is None
+    assert sessions.authenticate(session, second.id) == second
+    assert sessions.authenticate(session, other.id) == other
+    assert sessions.authenticate(session, admin.id) == admin
 
-    sessions.end_user_sessions("user-1")
+    sessions.end_user_sessions(session, rebecca)
 
-    assert sessions.authenticate(second.id) is None
+    assert sessions.authenticate(session, second.id) is None

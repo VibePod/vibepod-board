@@ -30,6 +30,8 @@ class Settings:
     # Redirect addresses outside the machine that OAuth clients may register, next to the
     # loopback ones that are always accepted; see `oauth_redirect_uris_from_env`.
     oauth_redirect_uris: tuple[str, ...] = ()
+    # How many days a browser stays signed in without being used.
+    login_days: int = 30
     # Automated claims: the default lease, the failed attempts before a task is blocked, and
     # how often lapsed claims are swept (0 turns the sweep off).
     claim_lease_seconds: int = 15 * 60
@@ -82,6 +84,7 @@ def get_settings() -> Settings:
         pool_size=int(os.environ.get("DATABASE_POOL_MAX", "10")),
         public_url=public_url_from_env(),
         oauth_redirect_uris=oauth_redirect_uris_from_env(),
+        login_days=_positive_int("LOGIN_DAYS", 30),
         claim_lease_seconds=lease_seconds,
         claim_max_attempts=_positive_int("CLAIM_MAX_ATTEMPTS", 3),
         claim_sweep_seconds=_positive_int("CLAIM_SWEEP_SECONDS", 15, allow_zero=True),

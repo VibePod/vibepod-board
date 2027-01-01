@@ -1,15 +1,16 @@
-"""Browser sessions of the admin and of users (in memory, lost on restart) and
-bearer-token authentication."""
+"""Browser sessions of the admin and of users, and bearer-token authentication."""
 
+import hashlib
 import hmac
 import secrets
-import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlmodel import Session
+from sqlalchemy import delete, update
+from sqlmodel import Session, col, select
 
 from vibepod_board import permissions
 from vibepod_board.access import (
@@ -24,10 +25,15 @@ from vibepod_board.access import (
 )
 from vibepod_board.db import SessionDep
 from vibepod_board.errors import BoardError, Forbidden
+from vibepod_board.schemas import now
 from vibepod_board.services import tokens, users
+from vibepod_board.tables import LoginSessionRow
 
 SESSION_COOKIE = "vibepod_session"
 COOKIE_ATTRIBUTES = "HttpOnly; SameSite=Lax; Path=/"
+# How old the recorded last use may get before a request renews it, so that reading the
+# board does not write to the database every time.
+SEEN_INTERVAL = timedelta(hours=1)
 # What a user with a temporary password is told by every protected route.
 PASSWORD_CHANGE_REQUIRED = "Set a new password first"
 
@@ -38,65 +44,110 @@ class Unauthorized(BoardError):
 
 @dataclass(frozen=True)
 class LoginSession:
+    # What the cookie holds. Only the browser has it; the database knows a hash.
     id: str
     username: str
-    created_at: float
+    created_at: datetime
     # The user the session belongs to; None for the admin.
     user_id: str | None = None
 
-    @property
-    def cookie(self) -> str:
-        return f"{SESSION_COOKIE}={self.id}; {COOKIE_ATTRIBUTES}"
-
 
 class SessionManager:
-    """The open sessions. The admin's credentials come from the environment and are
-    checked here; a user's password is checked by `services.users` before a session is
-    opened for them."""
+    """The open sessions. They are stored in the database, so a restart or an update of the
+    board signs nobody out, and end after `days` without use.
+
+    The admin's credentials come from the environment and are checked here; a user's
+    password is checked by `services.users` before a session is opened for them."""
 
     clear_cookie = f"{SESSION_COOKIE}=; {COOKIE_ATTRIBUTES}; Max-Age=0"
 
-    def __init__(self, username: str, password: str) -> None:
+    def __init__(self, username: str, password: str, days: int = 30) -> None:
         self._username = username
         self._password = password
-        self._sessions: dict[str, LoginSession] = {}
+        self._lifetime = timedelta(days=days)
 
-    def _open(self, username: str, user_id: str | None) -> LoginSession:
-        session = LoginSession(secrets.token_urlsafe(32), username, time.time(), user_id)
-        self._sessions[session.id] = session
-        return session
+    def cookie(self, login: LoginSession) -> str:
+        """The header that signs the browser in, and keeps it signed in when sent again."""
+        max_age = int(self._lifetime.total_seconds())
+        return f"{SESSION_COOKIE}={login.id}; {COOKIE_ATTRIBUTES}; Max-Age={max_age}"
 
-    def login(self, username: str, password: str) -> LoginSession | None:
+    def _user_hash(self, session_id: str) -> str:
+        return hashlib.sha256(session_id.encode()).hexdigest()
+
+    def _admin_hash(self, session_id: str) -> str:
+        """Takes in the admin's credentials: changing them in the environment ends the
+        admin's sessions, as the restart this needs always did."""
+        credentials = f"{self._username}\n{self._password}".encode()
+        return hmac.new(credentials, session_id.encode(), hashlib.sha256).hexdigest()
+
+    def _open(self, session: Session, username: str, user_id: str | None) -> LoginSession:
+        timestamp = now()
+        # Nobody comes back for these, so the next sign-in clears them out.
+        session.execute(
+            delete(LoginSessionRow).where(
+                col(LoginSessionRow.last_seen_at) < timestamp - self._lifetime
+            )
+        )
+        login = LoginSession(secrets.token_urlsafe(32), username, timestamp, user_id)
+        session.add(
+            LoginSessionRow(
+                id_hash=self._user_hash(login.id) if user_id else self._admin_hash(login.id),
+                user_id=user_id,
+                username=username,
+                created_at=timestamp,
+                last_seen_at=timestamp,
+            )
+        )
+        session.commit()
+        return login
+
+    def login(self, session: Session, username: str, password: str) -> LoginSession | None:
         """Signs the admin in; None when the credentials are not the admin's."""
         # Both comparisons always run, so timing does not reveal which one failed.
         username_ok = hmac.compare_digest(username.encode(), self._username.encode())
         password_ok = hmac.compare_digest(password.encode(), self._password.encode())
         if not (username_ok and password_ok):
             return None
-        return self._open(username, None)
+        return self._open(session, username, None)
 
-    def open_for_user(self, user_id: str, username: str) -> LoginSession:
+    def open_for_user(self, session: Session, user_id: str, username: str) -> LoginSession:
         """A session for a user whose password was already checked."""
-        return self._open(username, user_id)
+        return self._open(session, username, user_id)
 
-    def authenticate(self, session_id: str | None) -> LoginSession | None:
-        return self._sessions.get(session_id) if session_id else None
+    def authenticate(self, session: Session, session_id: str | None) -> LoginSession | None:
+        if not session_id:
+            return None
+        timestamp = now()
+        hashes = (self._admin_hash(session_id), self._user_hash(session_id))
+        row = session.exec(
+            select(LoginSessionRow).where(
+                col(LoginSessionRow.id_hash).in_(hashes),
+                col(LoginSessionRow.last_seen_at) >= timestamp - self._lifetime,
+            )
+        ).first()
+        if row is None:
+            return None
+        if row.last_seen_at < timestamp - SEEN_INTERVAL:
+            session.execute(
+                update(LoginSessionRow)
+                .where(col(LoginSessionRow.id_hash) == row.id_hash)
+                .values(last_seen_at=timestamp)
+            )
+            session.commit()
+        return LoginSession(session_id, row.username, row.created_at, row.user_id)
 
-    def authenticate_cookie(self, cookie_header: str | None) -> LoginSession | None:
-        for part in (cookie_header or "").split(";"):
-            name, _, value = part.strip().partition("=")
-            if name == SESSION_COOKIE:
-                return self.authenticate(value)
-        return None
+    def logout(self, session: Session, session_id: str) -> None:
+        hashes = (self._admin_hash(session_id), self._user_hash(session_id))
+        session.execute(delete(LoginSessionRow).where(col(LoginSessionRow.id_hash).in_(hashes)))
+        session.commit()
 
-    def logout(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
-
-    def end_user_sessions(self, user_id: str, keep: str | None = None) -> None:
+    def end_user_sessions(self, session: Session, user_id: str, keep: str | None = None) -> None:
         """Ends every session of the user, except the one named by `keep`."""
-        for session in list(self._sessions.values()):
-            if session.user_id == user_id and session.id != keep:
-                self._sessions.pop(session.id, None)
+        ended = delete(LoginSessionRow).where(col(LoginSessionRow.user_id) == user_id)
+        if keep is not None:
+            ended = ended.where(col(LoginSessionRow.id_hash) != self._user_hash(keep))
+        session.execute(ended)
+        session.commit()
 
 
 # Declares bearer auth in the OpenAPI spec, so Swagger UI offers "Authorize". It never
@@ -122,8 +173,10 @@ def get_sessions(request: Request) -> SessionManager:
 SessionsDep = Annotated[SessionManager, Depends(get_sessions)]
 
 
-def current_login(request: Request, sessions: SessionsDep) -> LoginSession | None:
-    return sessions.authenticate(request.cookies.get(SESSION_COOKIE))
+def current_login(
+    request: Request, sessions: SessionsDep, session: SessionDep
+) -> LoginSession | None:
+    return sessions.authenticate(session, request.cookies.get(SESSION_COOKIE))
 
 
 LoginDep = Annotated[LoginSession | None, Depends(current_login)]
