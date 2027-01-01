@@ -1729,7 +1729,10 @@ const App = () => {
       return;
     }
     setError("");
-    const payload = taskDraftToIdeaPayload(taskModal.draft);
+    const payload = taskDraftToIdeaPayload(
+      taskModal.draft,
+      taskModal.originalDraft,
+    );
 
     try {
       let savedId = taskModal.draft.id;

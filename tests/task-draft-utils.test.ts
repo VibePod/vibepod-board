@@ -109,6 +109,27 @@ describe("task draft utilities", () => {
     });
   });
 
+  it("sends only the dates that were changed", () => {
+    const opened = taskToDraft(
+      task({
+        dueAt: "2027-11-07T06:30:12.345Z",
+        closesAt: "2027-11-09T22:59:59.000Z",
+      }),
+    );
+
+    expect(
+      taskDraftToIdeaPayload({ ...opened, title: "New" }, opened),
+    ).not.toHaveProperty("dueAt");
+    const moved = taskDraftToIdeaPayload(
+      { ...opened, dueAt: "", closesAt: "2027-11-10T12:00" },
+      opened,
+    );
+    expect(moved.dueAt).toBe("");
+    expect(moved.closesAt).toBe(new Date(2027, 10, 10, 12).toISOString());
+    // A new task has nothing to compare with.
+    expect(taskDraftToIdeaPayload(opened)).toHaveProperty("dueAt");
+  });
+
   it("reads the holder back into the draft and treats none as empty", () => {
     expect(
       taskToDraft(task({ assignee: "Claude::Subagent101::Worktree12" }))

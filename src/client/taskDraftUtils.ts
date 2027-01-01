@@ -58,7 +58,22 @@ export const taskToDraft = (idea: Idea, projectKey?: string): TaskDraft => ({
   status: idea.status,
 });
 
-export const taskDraftToIdeaPayload = (draft: TaskDraft) => ({
+/** Only the dates that differ from what the form was opened with: a date field holds
+ * minutes and no offset, so sending back an untouched date could move it. */
+const changedDates = (draft: TaskDraft, opened?: TaskDraft | null) => ({
+  ...(draft.dueAt === opened?.dueAt
+    ? {}
+    : { dueAt: fromDateTimeInput(draft.dueAt) }),
+  ...(draft.closesAt === opened?.closesAt
+    ? {}
+    : { closesAt: fromDateTimeInput(draft.closesAt) }),
+});
+
+/** The draft as the API takes it; `opened` is the draft an existing task started from. */
+export const taskDraftToIdeaPayload = (
+  draft: TaskDraft,
+  opened?: TaskDraft | null,
+) => ({
   title: draft.title,
   summary: "",
   details: draft.description,
@@ -70,6 +85,5 @@ export const taskDraftToIdeaPayload = (draft: TaskDraft) => ({
   githubIssueUrl: draft.githubIssueUrl.trim(),
   assignee: draft.assignee,
   priority: draft.priority,
-  dueAt: fromDateTimeInput(draft.dueAt),
-  closesAt: fromDateTimeInput(draft.closesAt),
+  ...changedDates(draft, opened),
 });
